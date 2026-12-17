@@ -16,7 +16,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { CITIES, CITY_BY_ID, DEFAULT_CITY_IDS, searchCities, type City } from './cities'
+import {
+  CITIES,
+  CITY_BY_ID,
+  DEFAULT_CITY_IDS,
+  cityLocation,
+  searchCities,
+  type City,
+} from './cities'
 import {
   dayDifference,
   dayPeriod,
@@ -38,16 +45,16 @@ const MAX_PREVIEW_MINUTES = 7 * 24 * 60
 function localDefaultCities() {
   const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const localCity = CITIES.find((city) => city.timeZone === localZone)
-  return Array.from(new Set([localCity?.id ?? '', ...DEFAULT_CITY_IDS])).filter(Boolean).slice(0, 5)
+  return Array.from(new Set([localCity?.id ?? '', ...DEFAULT_CITY_IDS]))
+    .filter(Boolean)
+    .slice(0, 5)
 }
 
 function storedCities() {
   try {
     const stored = JSON.parse(localStorage.getItem(CITY_STORAGE_KEY) ?? 'null') as unknown
     if (!Array.isArray(stored)) return localDefaultCities()
-    const valid = stored.filter(
-      (id): id is string => typeof id === 'string' && CITY_BY_ID.has(id),
-    )
+    const valid = stored.filter((id): id is string => typeof id === 'string' && CITY_BY_ID.has(id))
     return valid.length ? Array.from(new Set(valid)) : localDefaultCities()
   } catch {
     return localDefaultCities()
@@ -86,7 +93,9 @@ function previewDuration(previewAt: Date, now: Date) {
 function relativeDayLabel(dayDifferenceFromBase: number) {
   if (dayDifferenceFromBase === -1) return 'Previous day'
   if (dayDifferenceFromBase === 1) return 'Next day'
-  return dayDifferenceFromBase === 0 ? 'Same day' : `${dayDifferenceFromBase > 0 ? '+' : ''}${dayDifferenceFromBase} days`
+  return dayDifferenceFromBase === 0
+    ? 'Same day'
+    : `${dayDifferenceFromBase > 0 ? '+' : ''}${dayDifferenceFromBase} days`
 }
 
 function App() {
@@ -111,7 +120,10 @@ function App() {
   const displayTime = previewAt ?? now
   const isPreview = previewAt !== null
   const previewMinutes = isPreview
-    ? Math.max(0, Math.min(MAX_PREVIEW_MINUTES, Math.round((previewAt.getTime() - now.getTime()) / 60_000)))
+    ? Math.max(
+        0,
+        Math.min(MAX_PREVIEW_MINUTES, Math.round((previewAt.getTime() - now.getTime()) / 60_000)),
+      )
     : 0
 
   useEffect(() => {
@@ -216,7 +228,11 @@ function App() {
           >
             <Github size={19} />
           </a>
-          <button className="primary-button compact" type="button" onClick={() => setPickerOpen(true)}>
+          <button
+            className="primary-button compact"
+            type="button"
+            onClick={() => setPickerOpen(true)}
+          >
             <Plus size={17} strokeWidth={2.4} />
             <span>Add a city</span>
           </button>
@@ -236,8 +252,8 @@ function App() {
               <span>you need it.</span>
             </h1>
             <p>
-              Keep your people, places, and plans in sync. Compare now or move through time
-              to find the perfect moment.
+              Keep your people, places, and plans in sync. Compare now or move through time to find
+              the perfect moment.
             </p>
             <div className="hero-meta">
               <span>
@@ -274,7 +290,9 @@ function App() {
               <h2 id="clock-heading">World clocks</h2>
             </div>
             <div className="clock-controls">
-              <span>{cities.length} {cities.length === 1 ? 'city' : 'cities'}</span>
+              <span>
+                {cities.length} {cities.length === 1 ? 'city' : 'cities'}
+              </span>
               <div className="format-toggle" aria-label="Time format">
                 <button
                   type="button"
@@ -313,7 +331,7 @@ function App() {
                       <span className="country-code">{city.code}</span>
                       <div>
                         <h3>{city.name}</h3>
-                        <p>{city.country}</p>
+                        <p>{cityLocation(city)}</p>
                       </div>
                     </div>
                     <button
@@ -351,7 +369,11 @@ function App() {
                         Base
                       </span>
                     ) : (
-                      <button className="base-button" type="button" onClick={() => chooseBase(city.id)}>
+                      <button
+                        className="base-button"
+                        type="button"
+                        onClick={() => chooseBase(city.id)}
+                      >
                         Set base
                       </button>
                     )}
@@ -373,7 +395,10 @@ function App() {
           </div>
         </section>
 
-        <section className={`preview-panel${isPreview ? ' active' : ''}`} aria-labelledby="preview-heading">
+        <section
+          className={`preview-panel${isPreview ? ' active' : ''}`}
+          aria-labelledby="preview-heading"
+        >
           <div className="preview-header">
             <div className="preview-title">
               <span className="preview-icon">
@@ -419,7 +444,9 @@ function App() {
             <div className="timeline-control">
               <div className="timeline-labels">
                 <span>Now</span>
-                <strong>{isPreview ? previewDuration(previewAt, now) : 'Drag to time travel'}</strong>
+                <strong>
+                  {isPreview ? previewDuration(previewAt, now) : 'Drag to time travel'}
+                </strong>
                 <span>7 days</span>
               </div>
               <input
@@ -511,9 +538,11 @@ function App() {
                   <span className="result-code">{city.code}</span>
                   <span>
                     <strong>{city.name}</strong>
-                    <small>{city.country}</small>
+                    <small>{cityLocation(city)}</small>
                   </span>
-                  <span className="result-zone">{formatOffset(getOffsetMinutes(displayTime, city.timeZone))}</span>
+                  <span className="result-zone">
+                    {formatOffset(getOffsetMinutes(displayTime, city.timeZone))}
+                  </span>
                   <Plus size={17} />
                 </button>
               ))}
@@ -521,13 +550,17 @@ function App() {
                 <div className="no-results">
                   <Globe2 size={28} />
                   <strong>{query ? 'No matching cities' : 'Your whole world is here'}</strong>
-                  <p>{query ? 'Try a country or another spelling.' : 'You have added every available city.'}</p>
+                  <p>
+                    {query
+                      ? 'Try a country or another spelling.'
+                      : 'You have added every available city.'}
+                  </p>
                 </div>
               )}
             </div>
             <p className="picker-note">
-              {CITIES.length.toLocaleString()} searchable cities and IANA timezones, with
-              daylight-saving rules included.
+              Search {CITIES.length.toLocaleString()} cities and IANA timezones. Results are ranked
+              as you type.
             </p>
           </div>
         </div>

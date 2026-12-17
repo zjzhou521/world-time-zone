@@ -1,54 +1,173 @@
+import { cityMapping } from 'city-timezones'
+
 export type City = {
   id: string
   name: string
   country: string
   code: string
   timeZone: string
+  region?: string
+  population?: number
+  aliases?: string[]
 }
 
 const CURATED_CITIES: City[] = [
-  { id: 'honolulu', name: 'Honolulu', country: 'United States', code: 'US', timeZone: 'Pacific/Honolulu' },
-  { id: 'anchorage', name: 'Anchorage', country: 'United States', code: 'US', timeZone: 'America/Anchorage' },
-  { id: 'vancouver', name: 'Vancouver', country: 'Canada', code: 'CA', timeZone: 'America/Vancouver' },
-  { id: 'los-angeles', name: 'Los Angeles', country: 'United States', code: 'US', timeZone: 'America/Los_Angeles' },
-  { id: 'san-francisco', name: 'San Francisco', country: 'United States', code: 'US', timeZone: 'America/Los_Angeles' },
-  { id: 'denver', name: 'Denver', country: 'United States', code: 'US', timeZone: 'America/Denver' },
-  { id: 'mexico-city', name: 'Mexico City', country: 'Mexico', code: 'MX', timeZone: 'America/Mexico_City' },
-  { id: 'chicago', name: 'Chicago', country: 'United States', code: 'US', timeZone: 'America/Chicago' },
+  {
+    id: 'honolulu',
+    name: 'Honolulu',
+    country: 'United States',
+    code: 'US',
+    timeZone: 'Pacific/Honolulu',
+  },
+  {
+    id: 'anchorage',
+    name: 'Anchorage',
+    country: 'United States',
+    code: 'US',
+    timeZone: 'America/Anchorage',
+  },
+  {
+    id: 'vancouver',
+    name: 'Vancouver',
+    country: 'Canada',
+    code: 'CA',
+    timeZone: 'America/Vancouver',
+  },
+  {
+    id: 'los-angeles',
+    name: 'Los Angeles',
+    country: 'United States',
+    code: 'US',
+    timeZone: 'America/Los_Angeles',
+  },
+  {
+    id: 'san-francisco',
+    name: 'San Francisco',
+    country: 'United States',
+    code: 'US',
+    timeZone: 'America/Los_Angeles',
+  },
+  {
+    id: 'denver',
+    name: 'Denver',
+    country: 'United States',
+    code: 'US',
+    timeZone: 'America/Denver',
+  },
+  {
+    id: 'mexico-city',
+    name: 'Mexico City',
+    country: 'Mexico',
+    code: 'MX',
+    timeZone: 'America/Mexico_City',
+  },
+  {
+    id: 'chicago',
+    name: 'Chicago',
+    country: 'United States',
+    code: 'US',
+    timeZone: 'America/Chicago',
+  },
   { id: 'toronto', name: 'Toronto', country: 'Canada', code: 'CA', timeZone: 'America/Toronto' },
-  { id: 'new-york', name: 'New York', country: 'United States', code: 'US', timeZone: 'America/New_York' },
-  { id: 'miami', name: 'Miami', country: 'United States', code: 'US', timeZone: 'America/New_York' },
+  {
+    id: 'new-york',
+    name: 'New York',
+    country: 'United States',
+    code: 'US',
+    timeZone: 'America/New_York',
+  },
+  {
+    id: 'miami',
+    name: 'Miami',
+    country: 'United States',
+    code: 'US',
+    timeZone: 'America/New_York',
+  },
   { id: 'montreal', name: 'Montreal', country: 'Canada', code: 'CA', timeZone: 'America/Toronto' },
   { id: 'bogota', name: 'Bogotá', country: 'Colombia', code: 'CO', timeZone: 'America/Bogota' },
   { id: 'lima', name: 'Lima', country: 'Peru', code: 'PE', timeZone: 'America/Lima' },
   { id: 'santiago', name: 'Santiago', country: 'Chile', code: 'CL', timeZone: 'America/Santiago' },
-  { id: 'sao-paulo', name: 'São Paulo', country: 'Brazil', code: 'BR', timeZone: 'America/Sao_Paulo' },
-  { id: 'buenos-aires', name: 'Buenos Aires', country: 'Argentina', code: 'AR', timeZone: 'America/Argentina/Buenos_Aires' },
-  { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', code: 'IS', timeZone: 'Atlantic/Reykjavik' },
-  { id: 'london', name: 'London', country: 'United Kingdom', code: 'GB', timeZone: 'Europe/London' },
+  {
+    id: 'sao-paulo',
+    name: 'São Paulo',
+    country: 'Brazil',
+    code: 'BR',
+    timeZone: 'America/Sao_Paulo',
+  },
+  {
+    id: 'buenos-aires',
+    name: 'Buenos Aires',
+    country: 'Argentina',
+    code: 'AR',
+    timeZone: 'America/Argentina/Buenos_Aires',
+  },
+  {
+    id: 'reykjavik',
+    name: 'Reykjavík',
+    country: 'Iceland',
+    code: 'IS',
+    timeZone: 'Atlantic/Reykjavik',
+  },
+  {
+    id: 'london',
+    name: 'London',
+    country: 'United Kingdom',
+    code: 'GB',
+    timeZone: 'Europe/London',
+  },
   { id: 'dublin', name: 'Dublin', country: 'Ireland', code: 'IE', timeZone: 'Europe/Dublin' },
   { id: 'lisbon', name: 'Lisbon', country: 'Portugal', code: 'PT', timeZone: 'Europe/Lisbon' },
   { id: 'madrid', name: 'Madrid', country: 'Spain', code: 'ES', timeZone: 'Europe/Madrid' },
   { id: 'barcelona', name: 'Barcelona', country: 'Spain', code: 'ES', timeZone: 'Europe/Madrid' },
   { id: 'paris', name: 'Paris', country: 'France', code: 'FR', timeZone: 'Europe/Paris' },
-  { id: 'amsterdam', name: 'Amsterdam', country: 'Netherlands', code: 'NL', timeZone: 'Europe/Amsterdam' },
+  {
+    id: 'amsterdam',
+    name: 'Amsterdam',
+    country: 'Netherlands',
+    code: 'NL',
+    timeZone: 'Europe/Amsterdam',
+  },
   { id: 'berlin', name: 'Berlin', country: 'Germany', code: 'DE', timeZone: 'Europe/Berlin' },
   { id: 'zurich', name: 'Zürich', country: 'Switzerland', code: 'CH', timeZone: 'Europe/Zurich' },
   { id: 'rome', name: 'Rome', country: 'Italy', code: 'IT', timeZone: 'Europe/Rome' },
-  { id: 'stockholm', name: 'Stockholm', country: 'Sweden', code: 'SE', timeZone: 'Europe/Stockholm' },
+  {
+    id: 'stockholm',
+    name: 'Stockholm',
+    country: 'Sweden',
+    code: 'SE',
+    timeZone: 'Europe/Stockholm',
+  },
   { id: 'warsaw', name: 'Warsaw', country: 'Poland', code: 'PL', timeZone: 'Europe/Warsaw' },
   { id: 'athens', name: 'Athens', country: 'Greece', code: 'GR', timeZone: 'Europe/Athens' },
   { id: 'helsinki', name: 'Helsinki', country: 'Finland', code: 'FI', timeZone: 'Europe/Helsinki' },
   { id: 'kyiv', name: 'Kyiv', country: 'Ukraine', code: 'UA', timeZone: 'Europe/Kyiv' },
   { id: 'istanbul', name: 'Istanbul', country: 'Türkiye', code: 'TR', timeZone: 'Europe/Istanbul' },
   { id: 'cairo', name: 'Cairo', country: 'Egypt', code: 'EG', timeZone: 'Africa/Cairo' },
-  { id: 'cape-town', name: 'Cape Town', country: 'South Africa', code: 'ZA', timeZone: 'Africa/Johannesburg' },
+  {
+    id: 'cape-town',
+    name: 'Cape Town',
+    country: 'South Africa',
+    code: 'ZA',
+    timeZone: 'Africa/Johannesburg',
+  },
   { id: 'lagos', name: 'Lagos', country: 'Nigeria', code: 'NG', timeZone: 'Africa/Lagos' },
   { id: 'nairobi', name: 'Nairobi', country: 'Kenya', code: 'KE', timeZone: 'Africa/Nairobi' },
-  { id: 'casablanca', name: 'Casablanca', country: 'Morocco', code: 'MA', timeZone: 'Africa/Casablanca' },
+  {
+    id: 'casablanca',
+    name: 'Casablanca',
+    country: 'Morocco',
+    code: 'MA',
+    timeZone: 'Africa/Casablanca',
+  },
   { id: 'jerusalem', name: 'Jerusalem', country: 'Israel', code: 'IL', timeZone: 'Asia/Jerusalem' },
   { id: 'riyadh', name: 'Riyadh', country: 'Saudi Arabia', code: 'SA', timeZone: 'Asia/Riyadh' },
-  { id: 'dubai', name: 'Dubai', country: 'United Arab Emirates', code: 'AE', timeZone: 'Asia/Dubai' },
+  {
+    id: 'dubai',
+    name: 'Dubai',
+    country: 'United Arab Emirates',
+    code: 'AE',
+    timeZone: 'Asia/Dubai',
+  },
   { id: 'tehran', name: 'Tehran', country: 'Iran', code: 'IR', timeZone: 'Asia/Tehran' },
   { id: 'karachi', name: 'Karachi', country: 'Pakistan', code: 'PK', timeZone: 'Asia/Karachi' },
   { id: 'delhi', name: 'Delhi', country: 'India', code: 'IN', timeZone: 'Asia/Kolkata' },
@@ -57,10 +176,28 @@ const CURATED_CITIES: City[] = [
   { id: 'kathmandu', name: 'Kathmandu', country: 'Nepal', code: 'NP', timeZone: 'Asia/Kathmandu' },
   { id: 'dhaka', name: 'Dhaka', country: 'Bangladesh', code: 'BD', timeZone: 'Asia/Dhaka' },
   { id: 'bangkok', name: 'Bangkok', country: 'Thailand', code: 'TH', timeZone: 'Asia/Bangkok' },
-  { id: 'singapore', name: 'Singapore', country: 'Singapore', code: 'SG', timeZone: 'Asia/Singapore' },
+  {
+    id: 'singapore',
+    name: 'Singapore',
+    country: 'Singapore',
+    code: 'SG',
+    timeZone: 'Asia/Singapore',
+  },
   { id: 'jakarta', name: 'Jakarta', country: 'Indonesia', code: 'ID', timeZone: 'Asia/Jakarta' },
-  { id: 'kuala-lumpur', name: 'Kuala Lumpur', country: 'Malaysia', code: 'MY', timeZone: 'Asia/Kuala_Lumpur' },
-  { id: 'hong-kong', name: 'Hong Kong', country: 'Hong Kong', code: 'HK', timeZone: 'Asia/Hong_Kong' },
+  {
+    id: 'kuala-lumpur',
+    name: 'Kuala Lumpur',
+    country: 'Malaysia',
+    code: 'MY',
+    timeZone: 'Asia/Kuala_Lumpur',
+  },
+  {
+    id: 'hong-kong',
+    name: 'Hong Kong',
+    country: 'Hong Kong',
+    code: 'HK',
+    timeZone: 'Asia/Hong_Kong',
+  },
   { id: 'beijing', name: 'Beijing', country: 'China', code: 'CN', timeZone: 'Asia/Shanghai' },
   { id: 'shanghai', name: 'Shanghai', country: 'China', code: 'CN', timeZone: 'Asia/Shanghai' },
   { id: 'taipei', name: 'Taipei', country: 'Taiwan', code: 'TW', timeZone: 'Asia/Taipei' },
@@ -68,12 +205,42 @@ const CURATED_CITIES: City[] = [
   { id: 'seoul', name: 'Seoul', country: 'South Korea', code: 'KR', timeZone: 'Asia/Seoul' },
   { id: 'tokyo', name: 'Tokyo', country: 'Japan', code: 'JP', timeZone: 'Asia/Tokyo' },
   { id: 'perth', name: 'Perth', country: 'Australia', code: 'AU', timeZone: 'Australia/Perth' },
-  { id: 'adelaide', name: 'Adelaide', country: 'Australia', code: 'AU', timeZone: 'Australia/Adelaide' },
-  { id: 'melbourne', name: 'Melbourne', country: 'Australia', code: 'AU', timeZone: 'Australia/Melbourne' },
+  {
+    id: 'adelaide',
+    name: 'Adelaide',
+    country: 'Australia',
+    code: 'AU',
+    timeZone: 'Australia/Adelaide',
+  },
+  {
+    id: 'melbourne',
+    name: 'Melbourne',
+    country: 'Australia',
+    code: 'AU',
+    timeZone: 'Australia/Melbourne',
+  },
   { id: 'sydney', name: 'Sydney', country: 'Australia', code: 'AU', timeZone: 'Australia/Sydney' },
-  { id: 'brisbane', name: 'Brisbane', country: 'Australia', code: 'AU', timeZone: 'Australia/Brisbane' },
-  { id: 'auckland', name: 'Auckland', country: 'New Zealand', code: 'NZ', timeZone: 'Pacific/Auckland' },
-  { id: 'wellington', name: 'Wellington', country: 'New Zealand', code: 'NZ', timeZone: 'Pacific/Auckland' },
+  {
+    id: 'brisbane',
+    name: 'Brisbane',
+    country: 'Australia',
+    code: 'AU',
+    timeZone: 'Australia/Brisbane',
+  },
+  {
+    id: 'auckland',
+    name: 'Auckland',
+    country: 'New Zealand',
+    code: 'NZ',
+    timeZone: 'Pacific/Auckland',
+  },
+  {
+    id: 'wellington',
+    name: 'Wellington',
+    country: 'New Zealand',
+    code: 'NZ',
+    timeZone: 'Pacific/Auckland',
+  },
   { id: 'apia', name: 'Apia', country: 'Samoa', code: 'WS', timeZone: 'Pacific/Apia' },
 ]
 
@@ -243,8 +410,8 @@ const REGION_DETAILS: Record<string, { label: string; code: string }> = {
   Pacific: { label: 'Pacific', code: 'PC' },
 }
 
-const normalizeText = (value: string) =>
-  value
+const normalizeText = (value: string | number | null | undefined) =>
+  String(value ?? '')
     .normalize('NFKD')
     .replace(/\p{Diacritic}/gu, '')
     .toLocaleLowerCase()
@@ -252,9 +419,67 @@ const normalizeText = (value: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
+const slugify = (value: string) =>
+  normalizeText(value)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
+const locationKey = (name: string, code: string, timeZone: string) =>
+  `${normalizeText(name)}|${code}|${normalizeText(timeZone)}`
+
 const humanizeZonePart = (value: string) => value.replaceAll('_', ' ')
 
-function generatedCities() {
+const LEGACY_CITIES = [...CURATED_CITIES, ...ADDITIONAL_CITIES]
+
+function worldCities() {
+  const legacyLocations = new Set(
+    LEGACY_CITIES.map((city) => locationKey(city.name, city.code, city.timeZone)),
+  )
+  const importedLocations = new Set<string>()
+
+  const imported = cityMapping.flatMap<City>((record) => {
+    if (!record.city || !record.country || !record.timezone) return []
+    const code =
+      (typeof record.iso2 === 'string' && record.iso2) ||
+      (typeof record.iso3 === 'string' && record.iso3) ||
+      'TZ'
+    const key = locationKey(record.city, code, record.timezone)
+    const detailedKey = `${key}|${normalizeText(record.province)}`
+    if (legacyLocations.has(key) || importedLocations.has(detailedKey)) return []
+
+    importedLocations.add(detailedKey)
+    const aliases =
+      record.city_ascii && normalizeText(record.city_ascii) !== normalizeText(record.city)
+        ? [record.city_ascii]
+        : undefined
+
+    return [
+      {
+        id: [
+          'city',
+          slugify(code),
+          slugify(record.province),
+          slugify(record.city_ascii || record.city),
+          Math.round((record.lat + 90) * 100_000),
+          Math.round((record.lng + 180) * 100_000),
+        ]
+          .filter((part) => part !== '')
+          .join('-'),
+        name: record.city,
+        country: record.country,
+        code,
+        timeZone: record.timezone,
+        region: record.province || undefined,
+        population: record.pop,
+        aliases,
+      },
+    ]
+  })
+
+  return [...LEGACY_CITIES, ...imported]
+}
+
+function generatedCities(knownCities: City[]) {
   const supportedValuesOf = (
     Intl as typeof Intl & {
       supportedValuesOf?: (key: 'timeZone') => string[]
@@ -262,10 +487,8 @@ function generatedCities() {
   ).supportedValuesOf
   if (!supportedValuesOf) return []
 
-  const curatedLocations = new Set(
-    [...CURATED_CITIES, ...ADDITIONAL_CITIES].map(
-      (city) => `${normalizeText(city.name)}|${city.timeZone}`,
-    ),
+  const knownLocations = new Set(
+    knownCities.map((city) => `${normalizeText(city.name)}|${normalizeText(city.timeZone)}`),
   )
 
   return supportedValuesOf.call(Intl, 'timeZone').flatMap<City>((timeZone) => {
@@ -275,8 +498,8 @@ function generatedCities() {
     if (!region || !location) return []
 
     const name = humanizeZonePart(location)
-    const locationKey = `${normalizeText(name)}|${timeZone}`
-    if (curatedLocations.has(locationKey)) return []
+    const key = `${normalizeText(name)}|${normalizeText(timeZone)}`
+    if (knownLocations.has(key)) return []
 
     const regionDetails = REGION_DETAILS[region] ?? { label: region, code: 'TZ' }
     const subregion = zoneParts.length > 1 ? humanizeZonePart(zoneParts[0]!) : ''
@@ -292,23 +515,38 @@ function generatedCities() {
   })
 }
 
-export const CITIES: City[] = [...CURATED_CITIES, ...ADDITIONAL_CITIES, ...generatedCities()]
+const WORLD_CITIES = worldCities()
+
+export const CITIES: City[] = [...WORLD_CITIES, ...generatedCities(WORLD_CITIES)]
 
 export const DEFAULT_CITY_IDS = ['new-york', 'london', 'tokyo', 'sydney']
 
 export const CITY_BY_ID = new Map(CITIES.map((city) => [city.id, city]))
 
+export function cityLocation(city: City) {
+  return city.region && city.region !== city.country
+    ? `${city.region}, ${city.country}`
+    : city.country
+}
+
 export function searchCities(query: string, selectedIds: Set<string>) {
   const normalized = normalizeText(query)
   const matches = CITIES.filter((city) => !selectedIds.has(city.id)).filter((city) =>
     normalized
-      ? normalizeText(`${city.name} ${city.country} ${city.code} ${city.timeZone}`).includes(
-          normalized,
-        )
+      ? normalizeText(
+          [
+            city.name,
+            ...(city.aliases ?? []),
+            city.region,
+            city.country,
+            city.code,
+            city.timeZone,
+          ].join(' '),
+        ).includes(normalized)
       : true,
   )
 
-  if (!normalized) return matches
+  if (!normalized) return matches.slice(0, 100)
 
   const score = (city: City) => {
     const name = normalizeText(city.name)
@@ -319,5 +557,10 @@ export function searchCities(query: string, selectedIds: Set<string>) {
     return 4
   }
 
-  return matches.sort((first, second) => score(first) - score(second))
+  return matches
+    .sort(
+      (first, second) =>
+        score(first) - score(second) || (second.population ?? 0) - (first.population ?? 0),
+    )
+    .slice(0, 100)
 }

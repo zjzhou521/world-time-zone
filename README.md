@@ -7,7 +7,8 @@ browser's `Intl` APIs.
 
 ## Features
 
-- Live clocks with 400+ searchable IANA timezone locations and common city aliases
+- Live clocks with 7,000+ searchable cities from the `city-timezones` catalogue, plus IANA
+  timezone locations
 - Add, remove, and persist the cities in your lineup
 - 12-hour or 24-hour time
 - Future-time preview through a date-time input or draggable seven-day timeline
@@ -55,8 +56,8 @@ forms above.
 ## GitHub Pages
 
 The workflow in `.github/workflows/deploy.yml` builds and deploys on every push to `main`, and
-can also be started manually. In the repository's **Settings → Pages**, choose **GitHub
-Actions** as the build and deployment source.
+can also be started manually. It enables the Pages site with **GitHub Actions** as the build
+and deployment source when the site has not already been configured.
 
 The site URL is:
 
