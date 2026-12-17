@@ -167,22 +167,14 @@ function calendarLabel(value: string) {
   }).format(new Date(Date.UTC(year, month - 1, day)))
 }
 
-function localDefaultCities() {
-  const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const localCity = CITIES.find((city) => city.timeZone === localZone)
-  return Array.from(new Set([localCity?.id ?? '', ...DEFAULT_CITY_IDS]))
-    .filter(Boolean)
-    .slice(0, 5)
-}
-
 function storedCities() {
   try {
     const stored = JSON.parse(localStorage.getItem(CITY_STORAGE_KEY) ?? 'null') as unknown
-    if (!Array.isArray(stored)) return localDefaultCities()
+    if (!Array.isArray(stored)) return [...DEFAULT_CITY_IDS]
     const valid = stored.filter((id): id is string => typeof id === 'string' && CITY_BY_ID.has(id))
-    return valid.length ? Array.from(new Set(valid)) : localDefaultCities()
+    return valid.length ? Array.from(new Set(valid)) : [...DEFAULT_CITY_IDS]
   } catch {
-    return localDefaultCities()
+    return [...DEFAULT_CITY_IDS]
   }
 }
 

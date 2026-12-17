@@ -541,7 +541,12 @@ const ALL_CITIES = [...WORLD_CITIES, ...generatedCities(WORLD_CITIES)].map(displ
 
 export const CITIES: City[] = ALL_CITIES.filter((city) => !isTaiwanCity(city))
 
-export const DEFAULT_CITY_IDS = ['new-york', 'london', 'tokyo', 'sydney']
+export const DEFAULT_CITY_IDS = [
+  'shanghai',
+  'city-us-oklahoma-bartlesville-12674720-8401941',
+  'city-de-hessen-frankfurt-14009998-18867502',
+  'quebec-city',
+]
 
 export const CITY_BY_ID = new Map(ALL_CITIES.map((city) => [city.id, city]))
 
