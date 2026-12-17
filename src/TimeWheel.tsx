@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from 'react'
 
 const ITEM_HEIGHT = 40
+const CYCLE_COUNT = 21
+const MIDDLE_CYCLE = Math.floor(CYCLE_COUNT / 2)
 
 export function TimeWheel({
   label,
@@ -28,8 +30,12 @@ export function TimeWheel({
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
       if (pointerDown.current || touching.current) return
+      const wheel = wheelRef.current
+      if (!wheel) return
+      const index = Math.round(wheel.scrollTop / ITEM_HEIGHT)
       interacting.current = false
-      wheelRef.current?.scrollTo({ top: currentValue.current * ITEM_HEIGHT, behavior: 'smooth' })
+      // Recenter after scrolling settles so there is always room in either direction.
+      wheel.scrollTop = (MIDDLE_CYCLE * count + (index % count)) * ITEM_HEIGHT
     }, 160)
   }
 
@@ -43,7 +49,7 @@ export function TimeWheel({
     if (!wheel) return
     const syncPosition = () => {
       if (!interacting.current && wheel.clientHeight)
-        wheel.scrollTop = currentValue.current * ITEM_HEIGHT
+        wheel.scrollTop = (MIDDLE_CYCLE * count + currentValue.current) * ITEM_HEIGHT
     }
     syncPosition()
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(syncPosition)
@@ -52,11 +58,17 @@ export function TimeWheel({
       observer?.disconnect()
       window.clearTimeout(timer.current)
     }
-  }, [])
+  }, [count])
 
   useEffect(() => {
-    if (!interacting.current && wheelRef.current) wheelRef.current.scrollTop = value * ITEM_HEIGHT
-  }, [value])
+    const wheel = wheelRef.current
+    if (!interacting.current && wheel?.clientHeight) {
+      const index = Math.round(wheel.scrollTop / ITEM_HEIGHT)
+      const nearestCycle = Math.round((index - value) / count)
+      wheel.scrollTop =
+        (Math.max(0, Math.min(CYCLE_COUNT - 1, nearestCycle)) * count + value) * ITEM_HEIGHT
+    }
+  }, [count, value])
 
   return (
     <div
@@ -65,7 +77,7 @@ export function TimeWheel({
       role="listbox"
       tabIndex={0}
       aria-label={label}
-      aria-activedescendant={`${id}-${value}`}
+      aria-activedescendant={`${id}-${MIDDLE_CYCLE * count + value}`}
       onPointerDown={() => {
         pointerDown.current = true
         beginInteraction()
@@ -96,10 +108,7 @@ export function TimeWheel({
       }}
       onScroll={(event) => {
         if (!interacting.current) return
-        const next = Math.max(
-          0,
-          Math.min(count - 1, Math.round(event.currentTarget.scrollTop / ITEM_HEIGHT)),
-        )
+        const next = Math.round(event.currentTarget.scrollTop / ITEM_HEIGHT) % count
         if (next !== currentValue.current) {
           currentValue.current = next
           onChange(next)
@@ -119,27 +128,32 @@ export function TimeWheel({
         interacting.current = false
         window.clearTimeout(timer.current)
         onInteraction()
-        onChange(Math.max(0, Math.min(count - 1, next)))
+        onChange((next + count) % count)
       }}
     >
-      {Array.from({ length: count }, (_, option) => (
-        <button
-          key={option}
-          id={`${id}-${option}`}
-          type="button"
-          role="option"
-          tabIndex={-1}
-          aria-selected={value === option}
-          onClick={() => {
-            interacting.current = false
-            window.clearTimeout(timer.current)
-            onInteraction()
-            onChange(option)
-          }}
-        >
-          {String(option).padStart(2, '0')}
-        </button>
-      ))}
+      {Array.from({ length: count * CYCLE_COUNT }, (_, index) => {
+        const option = index % count
+        return (
+          <button
+            key={index}
+            id={`${id}-${index}`}
+            type="button"
+            role="option"
+            aria-hidden={Math.floor(index / count) !== MIDDLE_CYCLE || undefined}
+            tabIndex={-1}
+            aria-selected={value === option}
+            onClick={() => {
+              interacting.current = false
+              window.clearTimeout(timer.current)
+              onInteraction()
+              if (wheelRef.current) wheelRef.current.scrollTop = index * ITEM_HEIGHT
+              onChange(option)
+            }}
+          >
+            {String(option).padStart(2, '0')}
+          </button>
+        )
+      })}
     </div>
   )
 }

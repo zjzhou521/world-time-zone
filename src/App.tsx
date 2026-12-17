@@ -12,6 +12,7 @@ import {
 import {
   SortableContext,
   rectSortingStrategy,
+  verticalListSortingStrategy,
   sortableKeyboardCoordinates,
   useSortable,
   arrayMove,
@@ -138,7 +139,7 @@ function SortableClock({
       className={`${className}${isDragging ? ' is-dragging' : ''}`}
       style={{
         transform: CSS.Transform.toString(transform),
-        transition,
+        transition: isDragging ? 'none' : transition,
         zIndex: isDragging ? 2 : undefined,
       }}
     >
@@ -233,7 +234,9 @@ function App() {
   const [orderAnnouncement, setOrderAnnouncement] = useState('')
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: verticalKeyboardCoordinates }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: clockView === 'list' ? verticalKeyboardCoordinates : sortableKeyboardCoordinates,
+    }),
   )
   const [inputError, setInputError] = useState('')
   const [draftDirty, setDraftDirty] = useState(false)
@@ -246,6 +249,7 @@ function App() {
   const dateTriggerRef = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const pickerRef = useRef<HTMLDivElement>(null)
+  const clockSectionRef = useRef<HTMLElement>(null)
 
   const cities = useMemo(
     () => cityIds.map((id) => CITY_BY_ID.get(id)).filter((city): city is City => Boolean(city)),
@@ -415,6 +419,18 @@ function App() {
     }
     setInputError('')
     setPreviewAt(next)
+    const section = clockSectionRef.current
+    if (section) {
+      const { top } = section.getBoundingClientRect()
+      if (top < 0 || top >= window.innerHeight) {
+        section.scrollIntoView({
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'instant'
+            : 'smooth',
+          block: 'start',
+        })
+      }
+    }
   }
 
   const baseFormatted = formatTime(displayTime, baseCity.timeZone, use24Hour)
@@ -514,7 +530,7 @@ function App() {
           </div>
         </section>
 
-        <section className="clock-section" aria-labelledby="clock-heading">
+        <section ref={clockSectionRef} className="clock-section" aria-labelledby="clock-heading">
           <div className="section-heading">
             <div>
               <span className="section-kicker">Your lineup</span>
@@ -569,16 +585,18 @@ function App() {
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
-            modifiers={[restrictToVerticalAxis]}
+            modifiers={clockView === 'list' ? [restrictToVerticalAxis] : undefined}
             accessibility={{
               screenReaderInstructions: {
-                draggable:
-                  'Press Space or Enter to pick up a clock. Use the up and down arrow keys to move it, then press Space or Enter to drop it, or Escape to cancel.',
+                draggable: `Press Space or Enter to pick up a clock. Use the ${clockView === 'list' ? 'up and down' : 'arrow'} keys to move it, then press Space or Enter to drop it, or Escape to cancel.`,
               },
             }}
             onDragEnd={handleDragEnd}
           >
-            <SortableContext items={cityIds} strategy={rectSortingStrategy}>
+            <SortableContext
+              items={cityIds}
+              strategy={clockView === 'list' ? verticalListSortingStrategy : rectSortingStrategy}
+            >
               <div className={`clock-grid ${clockView === 'list' ? 'clock-list' : ''}`}>
                 {cities.map((city, index) => {
                   const formatted = formatTime(displayTime, city.timeZone, use24Hour)
