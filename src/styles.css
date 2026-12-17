@@ -419,6 +419,72 @@ main {
   box-shadow: 0 2px 7px #151c2712;
 }
 
+.clock-preview-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  border: 1px solid #e8ad96;
+  border-radius: 14px;
+  background: #fff1e9;
+  color: #75351f;
+}
+.clock-preview-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  color: #a63e1f;
+  background: #ffddcd;
+}
+.clock-preview-copy {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.clock-preview-copy strong {
+  font-size: 14px;
+}
+.clock-preview-copy span {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.clock-preview-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #d88c72;
+  border-radius: 9px;
+  color: #75351f;
+  background: #fffaf6;
+  font-size: 12px;
+  font-weight: 700;
+}
+.clock-preview-reset:hover {
+  background: #fff;
+}
+.clock-preview-reset:focus-visible {
+  outline: 2px solid #a63e1f;
+  outline-offset: 2px;
+}
+@media (max-width: 500px) {
+  .clock-preview-banner {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .clock-preview-reset {
+    width: 100%;
+  }
+}
+
 .clock-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

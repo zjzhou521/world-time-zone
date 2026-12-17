@@ -579,6 +579,25 @@ function App() {
             </div>
           </div>
 
+          {isPreview && (
+            <div className="clock-preview-banner">
+              <span className="clock-preview-icon" aria-hidden="true">
+                <CalendarClock size={20} />
+              </span>
+              <div className="clock-preview-copy" role="status">
+                <strong>Future time preview</strong>
+                <span>
+                  All clocks show {formatDate(previewAt, baseCity.timeZone, true)} at{' '}
+                  {baseFormatted.time} {baseFormatted.period} in {baseCity.name} — not the current time.
+                </span>
+              </div>
+              <button className="clock-preview-reset" type="button" onClick={() => setPreviewAt(null)}>
+                <RotateCcw size={15} />
+                Back to now
+              </button>
+            </div>
+          )}
+
           <p className="sr-only" role="status" aria-live="polite">
             {orderAnnouncement}
           </p>
