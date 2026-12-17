@@ -50,3 +50,17 @@
   top: 100%;
   min-width: 12ch;
 }
+
+@media (pointer: coarse), (max-width: 500px) {
+  .floating-clock-calendar {
+    width: min(330px, calc(100vw - 16px));
+  }
+  .floating-clock-calendar .calendar-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .floating-clock-calendar .calendar-grid button {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+  }
+}
