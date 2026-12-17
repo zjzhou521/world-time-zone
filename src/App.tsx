@@ -64,6 +64,7 @@ import {
   formatZoneAbbreviation,
   getOffsetMinutes,
   hourInZone,
+  workHoursStatus,
   inputValueToDate,
   localInputValue,
   normalizeClockTime,
@@ -592,6 +593,8 @@ function App() {
                   const localDateLabel = formatDate(displayTime, city.timeZone)
                   const hour = hourInZone(displayTime, city.timeZone)
                   const period = dayPeriod(hour)
+                  const work = workHoursStatus(hour)
+                  const statusLabel = `${period.label} · ${work.label} (08:00–17:00 local)`
                   const offset = getOffsetMinutes(displayTime, city.timeZone)
                   const zoneAbbreviation = formatZoneAbbreviation(displayTime, city.timeZone)
                   const isBase = city.id === baseCity.id
@@ -648,9 +651,11 @@ function App() {
                             )}
                             <span
                               className="period-icon"
-                              aria-label={period.label}
-                              title={period.label}
+                              role="img"
+                              aria-label={statusLabel}
+                              title={statusLabel}
                             >
+                              <span className={`work-status ${work.state}`} />
                               {period.isNight ? <Moon size={18} /> : <Sun size={19} />}
                             </span>
                           </div>

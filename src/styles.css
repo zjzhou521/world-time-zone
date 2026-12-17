@@ -660,6 +660,7 @@ main {
 }
 
 .period-icon {
+  position: relative;
   width: 34px;
   height: 34px;
   display: grid;
@@ -670,6 +671,29 @@ main {
   color: #9a6647;
   background: linear-gradient(140deg, #fffffff2, #ffeedb69);
   box-shadow: inset 0 1px 0 #ffffffa3, 0 2px 4px #3c30230a;
+}
+
+.work-status {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #15213033;
+}
+
+.work-status.working {
+  background: #16a34a;
+}
+
+.work-status.near {
+  background: #facc15;
+}
+
+.work-status.off {
+  background: #ef4444;
 }
 
 .night .period-icon {

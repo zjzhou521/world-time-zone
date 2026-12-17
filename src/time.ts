@@ -152,6 +152,12 @@ export function describeDifference(minutes: number) {
   return `${duration} ${minutes > 0 ? 'ahead' : 'behind'}`
 }
 
+export function workHoursStatus(hour: number) {
+  if (hour >= 8 && hour < 17) return { state: 'working', label: 'Within work hours' }
+  if (hour >= 6 && hour < 19) return { state: 'near', label: 'Near work hours' }
+  return { state: 'off', label: 'Outside work hours' }
+}
+
 export function dayPeriod(hour: number) {
   if (hour < 6) return { label: 'Night', className: 'night', isNight: true }
   if (hour < 12) return { label: 'Morning', className: 'morning', isNight: false }
