@@ -1,12 +1,38 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type KeyboardCoordinateGetter,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  rectSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+  arrayMove,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import {
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
+  GripHorizontal,
   CalendarClock,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Check,
   Clock3,
   Github,
   Globe2,
   MapPin,
+  LayoutGrid,
+  List,
   Moon,
   Plus,
   RotateCcw,
@@ -24,6 +50,8 @@ import {
   searchCities,
   type City,
 } from './cities'
+import { moveCityInOrder, promoteCity, restrictToVerticalAxis } from './order'
+import { TimeWheel } from './TimeWheel'
 import {
   dayDifference,
   dayPeriod,
@@ -31,6 +59,7 @@ import {
   formatDate,
   formatOffset,
   formatTime,
+  formatZoneAbbreviation,
   getOffsetMinutes,
   hourInZone,
   inputValueToDate,
@@ -40,7 +69,103 @@ import {
 const CITY_STORAGE_KEY = 'worldline-cities'
 const BASE_STORAGE_KEY = 'worldline-base-city'
 const FORMAT_STORAGE_KEY = 'worldline-24-hour'
-const MAX_PREVIEW_MINUTES = 7 * 24 * 60
+const VIEW_STORAGE_KEY = 'worldline-clock-view'
+
+const verticalKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+  if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') return undefined
+  return sortableKeyboardCoordinates(event, args)
+}
+
+const flagAssets = import.meta.glob<string>('../node_modules/flag-icons/flags/4x3/*.svg', {
+  eager: true,
+  query: '?url&no-inline',
+  import: 'default',
+})
+
+function flagUrl(city: City) {
+  // Generated IANA locations have region abbreviations, not ISO country codes.
+  if ((city.id.startsWith('iana-') && city.code !== 'CN') || !/^[A-Z]{2}$/.test(city.code))
+    return undefined
+  return flagAssets[`../node_modules/flag-icons/flags/4x3/${city.code.toLowerCase()}.svg`]
+}
+
+function CountryFlag({ city }: { city: City }) {
+  const url = flagUrl(city)
+  return (
+    <span className="country-flag" aria-hidden="true">
+      {url ? <img src={url} alt="" /> : <Globe2 size={17} />}
+    </span>
+  )
+}
+
+function SortableClock({
+  city,
+  className,
+  children,
+  disabled,
+}: {
+  city: City
+  className: string
+  children: (handle: ReactNode) => ReactNode
+  disabled: boolean
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: city.id, disabled })
+  const handle = (
+    <button
+      className="drag-handle"
+      type="button"
+      ref={setActivatorNodeRef}
+      {...attributes}
+      {...listeners}
+      aria-label={`Reorder ${city.name}`}
+      title="Drag to reorder"
+      disabled={disabled}
+    >
+      <GripHorizontal size={19} />
+    </button>
+  )
+  return (
+    <article
+      ref={setNodeRef}
+      className={`${className}${isDragging ? ' is-dragging' : ''}`}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 2 : undefined,
+      }}
+    >
+      {children(handle)}
+    </article>
+  )
+}
+
+function dateParts(value: string) {
+  const [year = 0, month = 1, day = 1] = value.split('-').map(Number)
+  return { year, month, day }
+}
+
+function dateValue(year: number, month: number, day: number) {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+function calendarLabel(value: string) {
+  const { year, month, day } = dateParts(value)
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)))
+}
 
 function localDefaultCities() {
   const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -102,11 +227,31 @@ function App() {
   const [cityIds, setCityIds] = useState<string[]>(storedCities)
   const [baseId, setBaseId] = useState(storedBase)
   const [use24Hour, setUse24Hour] = useState(storedFormat)
+  const [clockView, setClockView] = useState<'grid' | 'list'>(() => {
+    try {
+      return localStorage.getItem(VIEW_STORAGE_KEY) === 'list' ? 'list' : 'grid'
+    } catch {
+      return 'grid'
+    }
+  })
   const [now, setNow] = useState(() => new Date())
   const [previewAt, setPreviewAt] = useState<Date | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [orderAnnouncement, setOrderAnnouncement] = useState('')
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: verticalKeyboardCoordinates }),
+  )
   const [inputError, setInputError] = useState('')
+  const [draftDirty, setDraftDirty] = useState(false)
+  const [draftDate, setDraftDate] = useState('')
+  const [draftHour, setDraftHour] = useState('')
+  const [draftMinute, setDraftMinute] = useState('')
+  const [calendarOpen, setCalendarOpen] = useState(false)
+  const [calendarMonth, setCalendarMonth] = useState({ year: 0, month: 1 })
+  const calendarRef = useRef<HTMLDivElement>(null)
+  const dateTriggerRef = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const pickerRef = useRef<HTMLDivElement>(null)
 
@@ -119,12 +264,6 @@ function App() {
   const baseCity = CITY_BY_ID.get(baseId) ?? cities[0] ?? CITY_BY_ID.get(DEFAULT_CITY_IDS[0]!)!
   const displayTime = previewAt ?? now
   const isPreview = previewAt !== null
-  const previewMinutes = isPreview
-    ? Math.max(
-        0,
-        Math.min(MAX_PREVIEW_MINUTES, Math.round((previewAt.getTime() - now.getTime()) / 60_000)),
-      )
-    : 0
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000)
@@ -152,8 +291,50 @@ function App() {
   }, [use24Hour])
 
   useEffect(() => {
+    localStorage.setItem(VIEW_STORAGE_KEY, clockView)
+  }, [clockView])
+
+  useEffect(() => {
+    const value = localInputValue(previewAt ?? new Date(), baseCity.timeZone)
+    setDraftDate(value.slice(0, 10))
+    setDraftHour(value.slice(11, 13))
+    setDraftMinute(value.slice(14, 16))
+    setInputError('')
+    setDraftDirty(false)
+    setCalendarOpen(false)
+  }, [previewAt, baseCity.timeZone])
+
+  useEffect(() => {
+    if (previewAt || draftDirty) return
+    const value = localInputValue(now, baseCity.timeZone)
+    setDraftDate(value.slice(0, 10))
+    setDraftHour(value.slice(11, 13))
+    setDraftMinute(value.slice(14, 16))
+  }, [now, previewAt, draftDirty, baseCity.timeZone])
+
+  useEffect(() => {
+    if (!calendarOpen) return
+    const dismiss = (event: PointerEvent) => {
+      if (calendarRef.current && !calendarRef.current.contains(event.target as Node))
+        setCalendarOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setCalendarOpen(false)
+        dateTriggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [calendarOpen])
+
+  useEffect(() => {
     if (!pickerOpen) return
-    searchRef.current?.focus()
+    if (window.matchMedia('(pointer: fine)').matches) searchRef.current?.focus()
     const closeOnOutsideClick = (event: PointerEvent) => {
       if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
         setPickerOpen(false)
@@ -183,7 +364,35 @@ function App() {
 
   function chooseBase(id: string) {
     setBaseId(id)
+    setCityIds((current) => promoteCity(current, id))
+    const city = CITY_BY_ID.get(id)
+    setOrderAnnouncement(`${city?.name ?? 'City'} is now the base and first in the lineup.`)
     setInputError('')
+  }
+
+  function moveCity(id: string, direction: -1 | 1) {
+    const index = cityIds.indexOf(id)
+    const target = index + direction
+    if (index < 0 || target < 0 || target >= cityIds.length) return
+    setCityIds((current) => moveCityInOrder(current, id, direction))
+    setOrderAnnouncement(
+      `${CITY_BY_ID.get(id)?.name ?? 'City'} moved to position ${target + 1} of ${cityIds.length}.`,
+    )
+  }
+
+  function handleDragEnd({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return
+    const from = cityIds.indexOf(String(active.id))
+    const to = cityIds.indexOf(String(over.id))
+    if (from < 0 || to < 0) return
+    setCityIds((current) => {
+      const currentFrom = current.indexOf(String(active.id))
+      const currentTo = current.indexOf(String(over.id))
+      return currentFrom < 0 || currentTo < 0 ? current : arrayMove(current, currentFrom, currentTo)
+    })
+    setOrderAnnouncement(
+      `${CITY_BY_ID.get(String(active.id))?.name ?? 'City'} moved to position ${to + 1} of ${cityIds.length}.`,
+    )
   }
 
   function setPreviewMinutes(minutes: number) {
@@ -191,7 +400,18 @@ function App() {
     setPreviewAt(minutes === 0 ? null : new Date(Date.now() + minutes * 60_000))
   }
 
-  function setPreviewFromInput(value: string) {
+  function applyPreview() {
+    if (
+      !draftDate ||
+      !/^\d{1,2}$/.test(draftHour) ||
+      !/^\d{1,2}$/.test(draftMinute) ||
+      Number(draftHour) > 23 ||
+      Number(draftMinute) > 59
+    ) {
+      setInputError('Enter a valid time between 00:00 and 23:59.')
+      return
+    }
+    const value = `${draftDate}T${draftHour.padStart(2, '0')}:${draftMinute.padStart(2, '0')}`
     const next = inputValueToDate(value, baseCity.timeZone)
     if (!next) {
       setInputError('That local time does not exist around a daylight-saving change.')
@@ -207,7 +427,17 @@ function App() {
 
   const baseFormatted = formatTime(displayTime, baseCity.timeZone, use24Hour)
   const baseOffset = getOffsetMinutes(displayTime, baseCity.timeZone)
-  const sliderProgress = (previewMinutes / MAX_PREVIEW_MINUTES) * 100
+  const basePeriod = dayPeriod(hourInZone(displayTime, baseCity.timeZone))
+  const todayValue = localInputValue(now, baseCity.timeZone).slice(0, 10)
+  const calendarStart = new Date(
+    Date.UTC(calendarMonth.year, calendarMonth.month - 1, 1),
+  ).getUTCDay()
+  const daysInMonth = new Date(Date.UTC(calendarMonth.year, calendarMonth.month, 0)).getUTCDate()
+
+  function shiftMonth(amount: number) {
+    const date = new Date(Date.UTC(calendarMonth.year, calendarMonth.month - 1 + amount, 1))
+    setCalendarMonth({ year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 })
+  }
 
   return (
     <div className="app-shell">
@@ -262,12 +492,17 @@ function App() {
               </span>
               <span>
                 <Clock3 size={15} />
-                {formatOffset(baseOffset)}
+                {formatZoneAbbreviation(displayTime, baseCity.timeZone)}
+                {formatZoneAbbreviation(displayTime, baseCity.timeZone) !==
+                  formatOffset(baseOffset) && <> · {formatOffset(baseOffset)}</>}
               </span>
             </div>
           </div>
 
-          <div className="hero-clock" aria-label={`Time in ${baseCity.name}`}>
+          <div
+            className={`hero-clock ${basePeriod.isNight ? 'hero-night' : 'hero-day'}`}
+            aria-label={`Time in ${baseCity.name}`}
+          >
             <div className="hero-clock-topline">
               <span>{isPreview ? 'Previewing in' : 'Right now in'}</span>
               <strong>{baseCity.name}</strong>
@@ -279,7 +514,11 @@ function App() {
             <div className="hero-date">{formatDate(displayTime, baseCity.timeZone, true)}</div>
             <div className="orbit orbit-large" />
             <div className="orbit orbit-small" />
-            <Sun className="hero-sun" size={25} />
+            {basePeriod.isNight ? (
+              <Moon className="hero-sun" size={25} />
+            ) : (
+              <Sun className="hero-sun" size={25} />
+            )}
           </div>
         </section>
 
@@ -293,6 +532,26 @@ function App() {
               <span>
                 {cities.length} {cities.length === 1 ? 'city' : 'cities'}
               </span>
+              <div className="format-toggle view-toggle" role="group" aria-label="Clock view">
+                <button
+                  type="button"
+                  className={clockView === 'grid' ? 'active' : ''}
+                  aria-label="Card view"
+                  aria-pressed={clockView === 'grid'}
+                  onClick={() => setClockView('grid')}
+                >
+                  <LayoutGrid size={16} />
+                </button>
+                <button
+                  type="button"
+                  className={clockView === 'list' ? 'active' : ''}
+                  aria-label="List view"
+                  aria-pressed={clockView === 'list'}
+                  onClick={() => setClockView('list')}
+                >
+                  <List size={17} />
+                </button>
+              </div>
               <div className="format-toggle" aria-label="Time format">
                 <button
                   type="button"
@@ -312,87 +571,150 @@ function App() {
             </div>
           </div>
 
-          <div className="clock-grid">
-            {cities.map((city) => {
-              const formatted = formatTime(displayTime, city.timeZone, use24Hour)
-              const hour = hourInZone(displayTime, city.timeZone)
-              const period = dayPeriod(hour)
-              const offset = getOffsetMinutes(displayTime, city.timeZone)
-              const isBase = city.id === baseCity.id
-              const dayDiff = dayDifference(displayTime, city.timeZone, baseCity.timeZone)
+          <p className="sr-only" role="status" aria-live="polite">
+            {orderAnnouncement}
+          </p>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            modifiers={[restrictToVerticalAxis]}
+            accessibility={{
+              screenReaderInstructions: {
+                draggable:
+                  'Press Space or Enter to pick up a clock. Use the up and down arrow keys to move it, then press Space or Enter to drop it, or Escape to cancel.',
+              },
+            }}
+            onDragEnd={handleDragEnd}
+          >
+            <SortableContext items={cityIds} strategy={rectSortingStrategy}>
+              <div className={`clock-grid ${clockView === 'list' ? 'clock-list' : ''}`}>
+                {cities.map((city, index) => {
+                  const formatted = formatTime(displayTime, city.timeZone, use24Hour)
+                  const hour = hourInZone(displayTime, city.timeZone)
+                  const period = dayPeriod(hour)
+                  const offset = getOffsetMinutes(displayTime, city.timeZone)
+                  const zoneAbbreviation = formatZoneAbbreviation(displayTime, city.timeZone)
+                  const isBase = city.id === baseCity.id
+                  const dayDiff = dayDifference(displayTime, city.timeZone, baseCity.timeZone)
 
-              return (
-                <article
-                  className={`clock-card ${period.className}${isBase ? ' base-card' : ''}`}
-                  key={city.id}
-                >
-                  <div className="card-top">
-                    <div className="city-identity">
-                      <span className="country-code">{city.code}</span>
-                      <div>
-                        <h3>{city.name}</h3>
-                        <p>{cityLocation(city)}</p>
-                      </div>
-                    </div>
-                    <button
-                      className="card-remove"
-                      type="button"
-                      aria-label={`Remove ${city.name}`}
-                      onClick={() => removeCity(city.id)}
+                  return (
+                    <SortableClock
+                      city={city}
                       disabled={cities.length === 1}
+                      className={`clock-card ${period.className}${period.isNight ? ' is-night' : ' is-day'}${isBase ? ' base-card' : ''}`}
+                      key={city.id}
                     >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
+                      {(dragHandle) => (
+                        <>
+                          <div className="card-top">
+                            <div className="city-identity">
+                              <CountryFlag city={city} />
+                              <div>
+                                <h3>{city.name}</h3>
+                                <p>
+                                  {cityLocation(city)}
+                                  {flagUrl(city) && (
+                                    <span className="city-code"> · {city.code}</span>
+                                  )}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="card-actions">
+                              <button
+                                className="move-button"
+                                type="button"
+                                aria-label={`Move ${city.name} earlier`}
+                                title="Move earlier"
+                                disabled={index === 0}
+                                onClick={() => moveCity(city.id, -1)}
+                              >
+                                <ArrowUp size={16} />
+                              </button>
+                              <button
+                                className="move-button"
+                                type="button"
+                                aria-label={`Move ${city.name} later`}
+                                title="Move later"
+                                disabled={index === cities.length - 1}
+                                onClick={() => moveCity(city.id, 1)}
+                              >
+                                <ArrowDown size={16} />
+                              </button>
+                              {dragHandle}
+                              <button
+                                className="card-remove"
+                                type="button"
+                                aria-label={`Remove ${city.name}`}
+                                onClick={() => removeCity(city.id)}
+                                disabled={cities.length === 1}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                          </div>
 
-                  <div className="card-time-row">
-                    <div className="card-time">
-                      {formatted.time}
-                      <span>{formatted.period}</span>
-                    </div>
-                    <span className="period-icon" aria-label={period.label} title={period.label}>
-                      {period.className === 'night' ? <Moon size={18} /> : <Sun size={19} />}
-                    </span>
-                  </div>
-                  <p className="card-date">{formatDate(displayTime, city.timeZone)}</p>
+                          <div className="card-time-row">
+                            <div className="card-time">
+                              {formatted.time}
+                              <span>{formatted.period}</span>
+                            </div>
+                            <span
+                              className="period-icon"
+                              aria-label={period.label}
+                              title={period.label}
+                            >
+                              {period.isNight ? <Moon size={18} /> : <Sun size={19} />}
+                            </span>
+                          </div>
+                          <p className="card-date">{formatDate(displayTime, city.timeZone)}</p>
 
-                  <div className="card-divider" />
-                  <div className="card-bottom">
-                    <div className="card-stats">
-                      <span>{formatOffset(offset)}</span>
-                      <span className="stat-separator" />
-                      <span>{relativeDayLabel(dayDiff)}</span>
-                    </div>
-                    {isBase ? (
-                      <span className="base-label">
-                        <Check size={13} />
-                        Base
-                      </span>
-                    ) : (
-                      <button
-                        className="base-button"
-                        type="button"
-                        onClick={() => chooseBase(city.id)}
-                      >
-                        Set base
-                      </button>
-                    )}
-                  </div>
-                  <div className="difference-label">
-                    {isBase ? period.label : describeDifference(offset - baseOffset)}
-                  </div>
-                </article>
-              )
-            })}
+                          <div className="card-divider" />
+                          <div className="card-bottom">
+                            <div className="card-stats">
+                              <span title={city.timeZone}>{zoneAbbreviation}</span>
+                              {zoneAbbreviation !== formatOffset(offset) && (
+                                <>
+                                  <span className="stat-separator" />
+                                  <span>{formatOffset(offset)}</span>
+                                </>
+                              )}
+                              <span className="stat-separator" />
+                              <span>{relativeDayLabel(dayDiff)}</span>
+                            </div>
+                            {isBase ? (
+                              <span className="base-label">
+                                <Check size={13} />
+                                Base
+                              </span>
+                            ) : (
+                              <button
+                                className="base-button"
+                                type="button"
+                                onClick={() => chooseBase(city.id)}
+                              >
+                                Set base
+                              </button>
+                            )}
+                          </div>
+                          <div className="difference-label">
+                            {isBase ? period.label : describeDifference(offset - baseOffset)}
+                          </div>
+                        </>
+                      )}
+                    </SortableClock>
+                  )
+                })}
 
-            <button className="add-city-card" type="button" onClick={() => setPickerOpen(true)}>
-              <span className="add-city-icon">
-                <Plus size={24} />
-              </span>
-              <strong>Add another city</strong>
-              <span>Keep your next timezone close</span>
-            </button>
-          </div>
+                <button className="add-city-card" type="button" onClick={() => setPickerOpen(true)}>
+                  <span className="add-city-icon">
+                    <Plus size={24} />
+                  </span>
+                  <strong>Add another city</strong>
+                  <span>Keep your next timezone close</span>
+                </button>
+              </div>
+            </SortableContext>
+          </DndContext>
         </section>
 
         <section
@@ -410,7 +732,7 @@ function App() {
                   Plan ahead
                 </div>
                 <h2 id="preview-heading">See a moment in the future</h2>
-                <p>Move the timeline and every clock follows the same instant.</p>
+                <p>Choose a local date and time to see it everywhere.</p>
               </div>
             </div>
             {isPreview && (
@@ -421,63 +743,191 @@ function App() {
             )}
           </div>
 
-          <div className="timeline-grid">
-            <div className="datetime-control">
-              <label htmlFor="preview-date">Date & time in {baseCity.name}</label>
-              <div className="date-input-wrap">
-                <input
-                  id="preview-date"
-                  type="datetime-local"
-                  value={localInputValue(displayTime, baseCity.timeZone)}
-                  min={localInputValue(now, baseCity.timeZone)}
-                  onChange={(event) => setPreviewFromInput(event.target.value)}
-                  aria-describedby={inputError ? 'preview-error' : undefined}
-                />
-              </div>
-              {inputError && (
-                <p id="preview-error" className="input-error" role="alert">
-                  {inputError}
-                </p>
-              )}
+          <div className="planner-body">
+            <div className="planner-context">
+              <span className="planner-context-label">REFERENCE CITY</span>
+              <strong>{baseCity.name}</strong>
+              <span>
+                {formatOffset(baseOffset)} ·{' '}
+                {isPreview ? previewDuration(previewAt, now) : 'Current time'}
+              </span>
             </div>
-
-            <div className="timeline-control">
-              <div className="timeline-labels">
-                <span>Now</span>
-                <strong>
-                  {isPreview ? previewDuration(previewAt, now) : 'Drag to time travel'}
-                </strong>
-                <span>7 days</span>
+            <div className="planner-fields">
+              <div className="planner-field calendar-field" ref={calendarRef}>
+                <label id="date-label">Date</label>
+                <button
+                  className="date-trigger"
+                  ref={dateTriggerRef}
+                  type="button"
+                  aria-labelledby="date-label selected-date"
+                  aria-expanded={calendarOpen}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    if (!calendarOpen) {
+                      const { year, month } = dateParts(draftDate || todayValue)
+                      setCalendarMonth({ year, month })
+                    }
+                    setCalendarOpen(!calendarOpen)
+                  }}
+                >
+                  <CalendarDays size={17} />
+                  <span id="selected-date">
+                    {draftDate ? calendarLabel(draftDate) : 'Choose a date'}
+                  </span>
+                  <ChevronRight size={15} />
+                </button>
+                {calendarOpen && (
+                  <div className="calendar-popover" role="dialog" aria-label="Choose a date">
+                    <div className="calendar-heading">
+                      <strong>
+                        {new Intl.DateTimeFormat('en-US', {
+                          month: 'long',
+                          year: 'numeric',
+                          timeZone: 'UTC',
+                        }).format(
+                          new Date(Date.UTC(calendarMonth.year, calendarMonth.month - 1, 1)),
+                        )}
+                      </strong>
+                      <div>
+                        <button
+                          type="button"
+                          aria-label="Previous month"
+                          onClick={() => shiftMonth(-1)}
+                        >
+                          <ChevronLeft size={17} />
+                        </button>
+                        <button type="button" aria-label="Next month" onClick={() => shiftMonth(1)}>
+                          <ChevronRight size={17} />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="calendar-grid" aria-label="Calendar days">
+                      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => (
+                        <span className="calendar-weekday" key={index}>
+                          {day}
+                        </span>
+                      ))}
+                      {Array.from({ length: calendarStart }, (_, index) => (
+                        <span key={`empty-${index}`} />
+                      ))}
+                      {Array.from({ length: daysInMonth }, (_, index) => {
+                        const day = index + 1
+                        const value = dateValue(calendarMonth.year, calendarMonth.month, day)
+                        return (
+                          <button
+                            type="button"
+                            key={value}
+                            disabled={value < todayValue}
+                            className={`${value === draftDate ? 'selected' : ''} ${value === todayValue ? 'today' : ''}`}
+                            aria-label={calendarLabel(value)}
+                            aria-pressed={value === draftDate}
+                            onClick={() => {
+                              setDraftDate(value)
+                              setDraftDirty(true)
+                              setCalendarOpen(false)
+                              dateTriggerRef.current?.focus()
+                              setInputError('')
+                            }}
+                          >
+                            {day}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
-              <input
-                className="timeline-slider"
-                type="range"
-                min="0"
-                max={MAX_PREVIEW_MINUTES}
-                step="15"
-                value={previewMinutes}
-                onChange={(event) => setPreviewMinutes(Number(event.target.value))}
-                style={{ '--progress': `${sliderProgress}%` } as CSSProperties}
-                aria-label="Preview offset from now"
-              />
-              <div className="timeline-ticks" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-                <span />
-                <span />
+              <div className="planner-field time-field">
+                <label htmlFor="preview-hour">
+                  Time <span>24-hour</span>
+                </label>
+                <div className="time-entry">
+                  <input
+                    id="preview-hour"
+                    inputMode="numeric"
+                    type="text"
+                    maxLength={2}
+                    placeholder="HH"
+                    value={draftHour}
+                    aria-label="Hour, 00 to 23"
+                    aria-describedby={inputError ? 'preview-error' : undefined}
+                    onChange={(event) => {
+                      setDraftHour(event.target.value.replace(/\D/g, ''))
+                      setDraftDirty(true)
+                    }}
+                  />
+                  <span>:</span>
+                  <input
+                    inputMode="numeric"
+                    type="text"
+                    maxLength={2}
+                    placeholder="MM"
+                    value={draftMinute}
+                    aria-label="Minute, 00 to 59"
+                    aria-describedby={inputError ? 'preview-error' : undefined}
+                    onChange={(event) => {
+                      setDraftMinute(event.target.value.replace(/\D/g, ''))
+                      setDraftDirty(true)
+                    }}
+                  />
+                </div>
+                <div className="mobile-time-picker">
+                  <div className="mobile-time-heading">
+                    Time <span>24-hour</span>
+                  </div>
+                  <div className="wheel-caption">
+                    <span>Hour</span>
+                    <span>Minute</span>
+                  </div>
+                  <div className="time-wheel-frame">
+                    <div className="wheel-selection" aria-hidden="true" />
+                    <TimeWheel
+                      label="Hour"
+                      value={Math.min(23, Number(draftHour) || 0)}
+                      count={24}
+                      onInteraction={() => setDraftDirty(true)}
+                      onChange={(value) => {
+                        setDraftDirty(true)
+                        setDraftHour(String(value).padStart(2, '0'))
+                      }}
+                    />
+                    <span className="wheel-colon" aria-hidden="true">
+                      :
+                    </span>
+                    <TimeWheel
+                      label="Minute"
+                      value={Math.min(59, Number(draftMinute) || 0)}
+                      count={60}
+                      onInteraction={() => setDraftDirty(true)}
+                      onChange={(value) => {
+                        setDraftDirty(true)
+                        setDraftMinute(String(value).padStart(2, '0'))
+                      }}
+                    />
+                  </div>
+                  <p className="wheel-hint">Scroll to set the time</p>
+                </div>
               </div>
+              <button className="planner-apply" type="button" onClick={applyPreview}>
+                Show times <ArrowRight size={16} />
+              </button>
             </div>
+            {inputError && (
+              <p id="preview-error" className="input-error" role="alert">
+                {inputError}
+              </p>
+            )}
           </div>
 
           <div className="preview-presets" aria-label="Quick future times">
+            <span>QUICK SELECT</span>
             {[120, 360, 1440, 2880, 10080].map((minutes) => (
               <button type="button" key={minutes} onClick={() => setPreviewMinutes(minutes)}>
                 {minutes === 120 && 'In 2 hours'}
                 {minutes === 360 && 'In 6 hours'}
-                {minutes === 1440 && 'Tomorrow'}
-                {minutes === 2880 && 'In 2 days'}
-                {minutes === 10080 && 'Next week'}
+                {minutes === 1440 && 'In 24 hours'}
+                {minutes === 2880 && 'In 48 hours'}
+                {minutes === 10080 && 'In 7 days'}
                 <ArrowRight size={14} />
               </button>
             ))}
@@ -535,13 +985,20 @@ function App() {
             <div className="city-results">
               {availableCities.map((city) => (
                 <button type="button" key={city.id} onClick={() => addCity(city)}>
-                  <span className="result-code">{city.code}</span>
+                  <CountryFlag city={city} />
                   <span>
                     <strong>{city.name}</strong>
-                    <small>{cityLocation(city)}</small>
+                    <small>
+                      {cityLocation(city)}
+                      {flagUrl(city) && <> · {city.code}</>}
+                    </small>
                   </span>
                   <span className="result-zone">
-                    {formatOffset(getOffsetMinutes(displayTime, city.timeZone))}
+                    {formatZoneAbbreviation(displayTime, city.timeZone)}
+                    {formatZoneAbbreviation(displayTime, city.timeZone) !==
+                      formatOffset(getOffsetMinutes(displayTime, city.timeZone)) && (
+                      <> · {formatOffset(getOffsetMinutes(displayTime, city.timeZone))}</>
+                    )}
                   </span>
                   <Plus size={17} />
                 </button>

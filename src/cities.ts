@@ -197,6 +197,7 @@ const CURATED_CITIES: City[] = [
     country: 'Hong Kong',
     code: 'HK',
     timeZone: 'Asia/Hong_Kong',
+    aliases: ['Hongkong', 'HKG'],
   },
   { id: 'beijing', name: 'Beijing', country: 'China', code: 'CN', timeZone: 'Asia/Shanghai' },
   { id: 'shanghai', name: 'Shanghai', country: 'China', code: 'CN', timeZone: 'Asia/Shanghai' },
@@ -515,13 +516,34 @@ function generatedCities(knownCities: City[]) {
   })
 }
 
-const WORLD_CITIES = worldCities()
+function isTaiwanCity(city: City) {
+  return (
+    ['TW', 'TWN'].includes(city.code.toUpperCase()) ||
+    /taiwan/i.test(city.country) ||
+    city.timeZone.toLowerCase() === 'asia/taipei'
+  )
+}
 
-export const CITIES: City[] = [...WORLD_CITIES, ...generatedCities(WORLD_CITIES)]
+function displayCity(city: City): City {
+  const zone = city.timeZone.toLowerCase()
+  if (
+    ['HK', 'MO', 'HKG', 'MAC'].includes(city.code.toUpperCase()) ||
+    ['asia/hong_kong', 'asia/macau', 'asia/macao'].includes(zone)
+  ) {
+    return { ...city, code: 'CN', country: 'China' }
+  }
+  return city
+}
+
+const WORLD_CITIES = worldCities()
+// Keep previously saved city IDs resolvable, even when they are no longer selectable.
+const ALL_CITIES = [...WORLD_CITIES, ...generatedCities(WORLD_CITIES)].map(displayCity)
+
+export const CITIES: City[] = ALL_CITIES.filter((city) => !isTaiwanCity(city))
 
 export const DEFAULT_CITY_IDS = ['new-york', 'london', 'tokyo', 'sydney']
 
-export const CITY_BY_ID = new Map(CITIES.map((city) => [city.id, city]))
+export const CITY_BY_ID = new Map(ALL_CITIES.map((city) => [city.id, city]))
 
 export function cityLocation(city: City) {
   return city.region && city.region !== city.country
@@ -549,10 +571,10 @@ export function searchCities(query: string, selectedIds: Set<string>) {
   if (!normalized) return matches.slice(0, 100)
 
   const score = (city: City) => {
-    const name = normalizeText(city.name)
-    if (name === normalized) return 0
-    if (name.startsWith(normalized)) return 1
-    if (name.includes(normalized)) return 2
+    const names = [city.name, ...(city.aliases ?? [])].map(normalizeText)
+    if (names.some((name) => name === normalized)) return 0
+    if (names.some((name) => name.startsWith(normalized))) return 1
+    if (names.some((name) => name.includes(normalized))) return 2
     if (normalizeText(city.country).includes(normalized)) return 3
     return 4
   }

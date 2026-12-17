@@ -55,9 +55,11 @@ forms above.
 
 ## GitHub Pages
 
+First, a repository administrator must open **Settings → Pages** and select **GitHub Actions**
+under **Build and deployment → Source**. The workflow token cannot enable Pages itself.
+
 The workflow in `.github/workflows/deploy.yml` builds and deploys on every push to `main`, and
-can also be started manually. It enables the Pages site with **GitHub Actions** as the build
-and deployment source when the site has not already been configured.
+can also be started manually from the Actions tab.
 
 The site URL is:
 

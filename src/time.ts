@@ -1,3 +1,5 @@
+import moment from 'moment-timezone'
+
 const MINUTE = 60_000
 
 type ZonedParts = {
@@ -62,6 +64,14 @@ export function formatOffset(minutes: number) {
   return `UTC${sign}${hours}${remainder ? `:${pad(remainder)}` : ''}`
 }
 
+export function formatZoneAbbreviation(date: Date, timeZone: string) {
+  const abbreviation = moment.tz.zone(timeZone)?.abbr(date.getTime())
+  // Some zones use numeric IANA designations rather than a conventional abbreviation.
+  if (!abbreviation || /^[+-]/.test(abbreviation))
+    return formatOffset(getOffsetMinutes(date, timeZone))
+  return abbreviation
+}
+
 export function formatTime(date: Date, timeZone: string, use24Hour: boolean) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
@@ -112,10 +122,10 @@ export function describeDifference(minutes: number) {
 }
 
 export function dayPeriod(hour: number) {
-  if (hour < 6) return { label: 'Night', className: 'night' }
-  if (hour < 12) return { label: 'Morning', className: 'morning' }
-  if (hour < 18) return { label: 'Afternoon', className: 'afternoon' }
-  return { label: 'Evening', className: 'evening' }
+  if (hour < 6) return { label: 'Night', className: 'night', isNight: true }
+  if (hour < 12) return { label: 'Morning', className: 'morning', isNight: false }
+  if (hour < 18) return { label: 'Afternoon', className: 'afternoon', isNight: false }
+  return { label: 'Evening', className: 'evening', isNight: true }
 }
 
 function pad(value: number) {
