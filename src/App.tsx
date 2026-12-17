@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   DndContext,
   KeyboardSensor,
@@ -139,7 +139,9 @@ function SortableClock({
       className={`${className}${isDragging ? ' is-dragging' : ''}`}
       style={{
         transform: CSS.Transform.toString(transform),
-        transition: isDragging ? 'none' : transition,
+        // Do not fall back to the card's CSS transform transition on drop: the
+        // DOM has already moved to its new slot when the drag transform clears.
+        transition: isDragging ? 'none' : (transition ?? 'box-shadow 180ms ease, border-color 180ms ease'),
         zIndex: isDragging ? 2 : undefined,
       }}
     >
@@ -227,6 +229,8 @@ function App() {
       return 'grid'
     }
   })
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 720px)').matches)
+  const effectiveClockView = isMobile ? 'list' : clockView
   const [now, setNow] = useState(() => new Date())
   const [previewAt, setPreviewAt] = useState<Date | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -235,7 +239,7 @@ function App() {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
-      coordinateGetter: clockView === 'list' ? verticalKeyboardCoordinates : sortableKeyboardCoordinates,
+      coordinateGetter: effectiveClockView === 'list' ? verticalKeyboardCoordinates : sortableKeyboardCoordinates,
     }),
   )
   const [inputError, setInputError] = useState('')
@@ -250,6 +254,7 @@ function App() {
   const searchRef = useRef<HTMLInputElement>(null)
   const pickerRef = useRef<HTMLDivElement>(null)
   const clockSectionRef = useRef<HTMLElement>(null)
+  const scrollToClocksOnPreview = useRef(false)
 
   const cities = useMemo(
     () => cityIds.map((id) => CITY_BY_ID.get(id)).filter((city): city is City => Boolean(city)),
@@ -261,9 +266,26 @@ function App() {
   const displayTime = previewAt ?? now
   const isPreview = previewAt !== null
 
+  useLayoutEffect(() => {
+    if (!scrollToClocksOnPreview.current) return
+    scrollToClocksOnPreview.current = false
+    clockSectionRef.current?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'start',
+    })
+  }, [previewAt])
+
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 720px)')
+    const update = () => setIsMobile(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
   }, [])
 
   useEffect(() => {
@@ -418,19 +440,8 @@ function App() {
       return
     }
     setInputError('')
+    scrollToClocksOnPreview.current = true
     setPreviewAt(next)
-    const section = clockSectionRef.current
-    if (section) {
-      const { top } = section.getBoundingClientRect()
-      if (top < 0 || top >= window.innerHeight) {
-        section.scrollIntoView({
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 'instant'
-            : 'smooth',
-          block: 'start',
-        })
-      }
-    }
   }
 
   const baseFormatted = formatTime(displayTime, baseCity.timeZone, use24Hour)
@@ -604,19 +615,19 @@ function App() {
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
-            modifiers={clockView === 'list' ? [restrictToVerticalAxis] : undefined}
+            modifiers={effectiveClockView === 'list' ? [restrictToVerticalAxis] : undefined}
             accessibility={{
               screenReaderInstructions: {
-                draggable: `Press Space or Enter to pick up a clock. Use the ${clockView === 'list' ? 'up and down' : 'arrow'} keys to move it, then press Space or Enter to drop it, or Escape to cancel.`,
+                draggable: `Press Space or Enter to pick up a clock. Use the ${effectiveClockView === 'list' ? 'up and down' : 'arrow'} keys to move it, then press Space or Enter to drop it, or Escape to cancel.`,
               },
             }}
             onDragEnd={handleDragEnd}
           >
             <SortableContext
               items={cityIds}
-              strategy={clockView === 'list' ? verticalListSortingStrategy : rectSortingStrategy}
+              strategy={effectiveClockView === 'list' ? verticalListSortingStrategy : rectSortingStrategy}
             >
-              <div className={`clock-grid ${clockView === 'list' ? 'clock-list' : ''}`}>
+              <div className={`clock-grid ${effectiveClockView === 'list' ? 'clock-list' : ''}`}>
                 {cities.map((city, index) => {
                   const formatted = formatTime(displayTime, city.timeZone, use24Hour)
                   const hour = hourInZone(displayTime, city.timeZone)

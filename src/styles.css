@@ -529,6 +529,12 @@ main {
   box-shadow: 0 18px 45px #202b3910;
 }
 
+@media (hover: none) {
+  .clock-card:hover {
+    transform: none;
+  }
+}
+
 .clock-card.night {
   --card-glow: #8aa8cc;
 }
@@ -1119,6 +1125,10 @@ main {
 }
 
 @media (max-width: 720px) {
+  .view-toggle {
+    display: none;
+  }
+
   .site-header,
   main {
     width: min(100% - 34px, 1240px);
