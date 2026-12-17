@@ -1,5 +1,7 @@
 :root {
-  --paper: #f3f1eb;
+  --paper: #f2f1ed;
+  --glass-shadow: inset 0 1px 1px #ffffffeb, inset 0 -1px 1px #ffffff70,
+    0 2px 4px #26364508, 0 14px 32px -20px #26364555;
   --surface: #fbfaf7;
   --white: #ffffff;
   --ink: #151c27;
@@ -263,7 +265,7 @@ main {
   background:
     radial-gradient(circle at 84% 18%, #334257 0, transparent 27%),
     linear-gradient(135deg, #202b39, #111820 72%);
-  box-shadow: 0 32px 70px #202b3921;
+  box-shadow: inset 0 1px 1px #ffffff40, 0 22px 56px -25px #202b3980;
 }
 
 .hero-clock::after {
@@ -398,7 +400,8 @@ main {
   display: flex;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #ebe9e3;
+  background: #e4e8e6aa;
+  box-shadow: inset 0 1px 3px #2537490e, 0 1px 0 #ffffffa6;
 }
 
 .format-toggle button {
@@ -419,70 +422,67 @@ main {
   box-shadow: 0 2px 7px #151c2712;
 }
 
-.clock-preview-banner {
+.clock-status {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin: 0 0 18px;
-  padding: 16px 18px;
-  border: 1px solid #e8ad96;
-  border-radius: 14px;
-  background: #fff1e9;
-  color: #75351f;
+  gap: 10px;
+  height: 18px;
 }
-.clock-preview-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  color: #a63e1f;
-  background: #ffddcd;
-}
-.clock-preview-copy {
-  display: grid;
-  flex: 1;
-  gap: 4px;
-  min-width: 0;
-}
-.clock-preview-copy strong {
-  font-size: 14px;
-}
-.clock-preview-copy span {
-  font-size: 12px;
-  line-height: 1.45;
-}
-.clock-preview-reset {
+.clock-status button {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 11px;
+  letter-spacing: normal;
+}
+.clock-status button:hover {
+  text-decoration: underline;
+}
+
+.preview-tip {
+  position: fixed;
+  z-index: 15;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 12px 14px;
+  border: 1px solid #ffffff24;
+  border-radius: 16px;
+  background: #202d3b;
+  color: #fff;
+  box-shadow: 0 10px 32px #10172136;
+  font-size: 13px;
+}
+.preview-tip svg {
   flex: none;
-  gap: 7px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid #d88c72;
+  color: #ffad8d;
+}
+.preview-tip span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #d7e0ea;
+}
+.preview-tip button {
+  flex: none;
+  padding: 10px;
+  border: 0;
   border-radius: 9px;
-  color: #75351f;
-  background: #fffaf6;
+  background: #ffffff16;
   font-size: 12px;
   font-weight: 700;
 }
-.clock-preview-reset:hover {
-  background: #fff;
-}
-.clock-preview-reset:focus-visible {
-  outline: 2px solid #a63e1f;
-  outline-offset: 2px;
-}
-@media (max-width: 500px) {
-  .clock-preview-banner {
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-  .clock-preview-reset {
-    width: 100%;
-  }
+.preview-tip button:hover {
+  background: #ffffff29;
 }
 
 .clock-grid {
@@ -494,7 +494,7 @@ main {
 .clock-card,
 .add-city-card {
   min-height: 285px;
-  border-radius: 17px;
+  border-radius: 20px;
 }
 
 .clock-card {
@@ -523,6 +523,15 @@ main {
   pointer-events: none;
 }
 
+.clock-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 1px 0 0 #ffffff2e;
+  background: linear-gradient(118deg, transparent 45%, #ffffff07 52%, transparent 60%);
+}
 .clock-card:hover {
   transform: translateY(-3px);
   border-color: #cfcfc8;
@@ -659,7 +668,8 @@ main {
   border: 1px solid #dadbd7;
   border-radius: 50%;
   color: #9a6647;
-  background: #ffffff7a;
+  background: linear-gradient(140deg, #fffffff2, #ffeedb69);
+  box-shadow: inset 0 1px 0 #ffffffa3, 0 2px 4px #3c30230a;
 }
 
 .night .period-icon {
@@ -671,6 +681,40 @@ main {
   color: var(--muted);
   font-size: 11px;
   font-weight: 550;
+}
+
+.clock-edit-trigger {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+}
+
+.card-date.clock-edit-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.clock-edit-trigger:hover,
+.clock-edit-trigger[aria-expanded='true'] {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.14em;
+}
+
+.clock-edit-trigger:focus-visible {
+  outline: 2px solid #ff8e6e;
+  outline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  .clock-edit-trigger {
+    min-height: 44px;
+  }
 }
 
 .card-divider {
@@ -734,7 +778,7 @@ main {
   flex-direction: column;
   border: 1px dashed #c9cbc7;
   color: var(--muted);
-  background: #eeece6;
+  background: #ffffff38;
   transition:
     border-color 160ms ease,
     background 160ms ease,
@@ -776,7 +820,8 @@ main {
   padding: 32px 34px 27px;
   border: 1px solid var(--line);
   border-radius: 22px;
-  background: #e9e7e1;
+  background: linear-gradient(120deg, #fffcf2bb, #edf5f4c7);
+  box-shadow: var(--glass-shadow);
   transition:
     border-color 240ms ease,
     box-shadow 240ms ease;
@@ -1329,16 +1374,19 @@ main {
 }
 .clock-card.is-day,
 .clock-card.is-day.base-card {
-  background: #fffefa;
+  background: linear-gradient(135deg, #ffffffea 0%, #fffdf7ba 62%, #f6faf9a8 100%);
+  box-shadow: var(--glass-shadow);
 }
 .clock-card.is-night,
 .clock-card.is-night.base-card {
   color: #f7f8fa;
-  background: linear-gradient(145deg, #303946, #1d2530);
-  border-color: #3a4653;
+  background: linear-gradient(142deg, #405367f5 0%, #293646f7 44%, #1c2634f7 83%, #304056f5);
+  border-color: #526477;
+  box-shadow: inset 0 1px 1px #ffffff3b, inset 0 -1px 1px #8dacc327,
+    0 12px 28px -17px #19293e8a;
 }
 .clock-card.is-night::before {
-  opacity: 0.13;
+  opacity: 0.22;
 }
 .clock-card.is-night.base-card {
   border-color: #8ca99a;
@@ -1361,7 +1409,8 @@ main {
 .is-night .period-icon {
   color: #b9c9e6;
   border-color: #ffffff25;
-  background: #ffffff10;
+  background: linear-gradient(140deg, #ffffff26, #ffffff07);
+  box-shadow: inset 0 1px 0 #ffffff38, 0 2px 4px #121e2d15;
 }
 .is-night .base-label {
   color: #b4d4c2;
@@ -1450,7 +1499,8 @@ main {
   padding: 20px;
   border: 1px solid #deddd6;
   border-radius: 15px;
-  background: #f8f7f3;
+  background: #ffffff87;
+  box-shadow: inset 0 1px 0 #ffffffc2;
 }
 .planner-context {
   display: flex;
@@ -1472,9 +1522,30 @@ main {
 }
 .planner-fields {
   display: grid;
-  grid-template-columns: minmax(210px, 1fr) 150px auto;
+  grid-template-columns: minmax(200px, 260px) 124px max-content;
   align-items: end;
   gap: 12px;
+}
+@media (min-width: 960px) {
+  .planner-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px 28px;
+  }
+  .planner-body .planner-context {
+    display: grid;
+    justify-items: start;
+    gap: 3px;
+    margin: 0;
+  }
+  .planner-fields {
+    grid-template-columns: clamp(210px, 20vw, 260px) 124px max-content;
+  }
+  .planner-body .input-error {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
 }
 .planner-field {
   min-width: 0;
@@ -1534,7 +1605,10 @@ main {
   font-weight: 700;
 }
 .time-entry input {
-  width: 36px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0 8px;
   border: 0;
   outline: 0;
   background: transparent;
@@ -1573,7 +1647,7 @@ main {
   border: 1px solid #e4e3de;
   border-radius: 15px;
   background: #fffefa;
-  box-shadow: 0 18px 50px #151c2726;
+  box-shadow: inset 0 1px 0 white, 0 12px 34px #27394526;
 }
 .calendar-heading {
   display: flex;
@@ -1736,7 +1810,8 @@ main {
   border: 1px solid #0000000c;
   border-radius: 10px;
   color: #64707a;
-  background: #eeefeb;
+  background: linear-gradient(145deg, #ffffffd9, #d1dcd682);
+  box-shadow: inset 0 1px 0 #ffffffbb, 0 2px 5px #25333d12;
 }
 .country-flag img {
   width: 23px;
@@ -1748,7 +1823,8 @@ main {
 .is-night .country-flag {
   color: #c1ccd5;
   border-color: #ffffff10;
-  background: #ffffff1a;
+  background: linear-gradient(140deg, #ffffff2e, #ffffff0a);
+  box-shadow: inset 0 1px 0 #ffffff33, 0 2px 5px #0d18232e;
 }
 .city-code {
   white-space: nowrap;
@@ -1764,6 +1840,20 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-top: 12px;
+}
+.card-footer .difference-label {
+  margin: 0;
+}
+.clock-list .card-footer {
+  display: contents;
 }
 .card-actions {
   display: flex;
@@ -1818,9 +1908,10 @@ main {
   color: #151c27;
   border-color: #e6dfd0;
   background:
-    radial-gradient(circle at 84% 18%, #ffebc5 0, transparent 35%),
-    linear-gradient(135deg, #fffefa, #f3efe6);
-  box-shadow: 0 32px 70px #85775b1a;
+    radial-gradient(ellipse at 97% 95%, #b5d4d4a6, transparent 55%),
+    radial-gradient(circle at 80% 18%, #ffe0b4d9, transparent 38%),
+    linear-gradient(135deg, #ffffffed, #fbf4e8d4);
+  box-shadow: inset 0 1px 1px white, 0 22px 56px -25px #61707570;
 }
 .hero-day::after {
   background-image:
@@ -1942,6 +2033,11 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 .app-shell {
+  background:
+    radial-gradient(ellipse 64% 600px at 96% 10%, #cbdde5a3, transparent 90%),
+    radial-gradient(ellipse 50% 540px at 5% 26%, #ffe3c999, transparent 85%),
+    radial-gradient(ellipse 65% 660px at 65% 90%, #d8e5e0b8, transparent 90%),
+    var(--paper);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
@@ -1961,15 +2057,11 @@ html {
     width: 44px;
     height: 44px;
   }
-  .clock-grid:not(.clock-list) .card-top {
-    flex-wrap: wrap;
-  }
   .clock-grid:not(.clock-list) .city-identity {
     flex: 1 0 100%;
   }
   .clock-grid:not(.clock-list) .card-actions {
-    width: 100%;
-    justify-content: flex-end;
+    margin-left: auto;
   }
   .base-button,
   .reset-button {
@@ -2106,7 +2198,8 @@ html {
     height: 40px;
     transform: translateY(-50%);
     border-radius: 8px;
-    background: #f0f0ec;
+    background: linear-gradient(180deg, #eff4f6, #e3ebece0);
+    box-shadow: inset 0 1px 1px #ffffffc2, inset 0 -1px 0 #b3c0c257;
     pointer-events: none;
   }
   .wheel-colon {
@@ -2119,14 +2212,20 @@ html {
     position: relative;
     z-index: 1;
     height: 200px;
-    padding: 80px 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     scroll-snap-type: y mandatory;
-    scroll-padding-block: 80px;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .time-wheel::before,
+  .time-wheel::after {
+    content: '';
+    display: block;
+    height: 80px;
   }
   .time-wheel::-webkit-scrollbar {
     display: none;
@@ -2136,29 +2235,43 @@ html {
     outline-offset: -2px;
     border-radius: 10px;
   }
-  .time-wheel button {
+  .time-wheel > span {
     display: block;
     width: 100%;
     height: 40px;
-    padding: 0;
     scroll-snap-align: center;
-    border: 0;
-    background: transparent;
-    color: #8d949b;
-    font-size: 19px;
-    font-weight: 500;
-    line-height: 40px;
-    font-variant-numeric: tabular-nums;
-  }
-  .time-wheel button[aria-selected='true'] {
     color: var(--ink);
-    font-size: 23px;
-    font-weight: 700;
+    font-size: 21px;
+    font-weight: 650;
+    line-height: 40px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
   }
   .wheel-hint {
     margin: 7px 0 0;
     color: var(--faint);
     text-align: center;
     font-size: 10px;
+  }
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .clock-card {
+    -webkit-backdrop-filter: blur(12px) saturate(125%);
+    backdrop-filter: blur(12px) saturate(125%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .clock-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .clock-card.is-day {
+    background: #fffdf8;
+  }
+  .clock-card.is-night {
+    background: #273342;
   }
 }

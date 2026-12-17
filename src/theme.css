@@ -1,0 +1,200 @@
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #dce2df78;
+}
+
+.theme-switch button {
+  display: grid;
+  place-items: center;
+  min-width: 31px;
+  height: 32px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.theme-switch button:hover,
+.theme-switch button[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.theme-switch button[aria-pressed='true'] {
+  background: var(--white);
+  box-shadow: 0 1px 4px #10172024;
+}
+
+.theme-switch button:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 1px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #101721;
+  --surface: #1d2937;
+  --white: #2b3949;
+  --ink: #edf2f6;
+  --muted: #b8c3ce;
+  --faint: #9cabb9;
+  --line: #415060;
+  --soft-line: #344352;
+  --orange: #ffa280;
+  --glass-shadow: inset 0 1px 1px #ffffff1c, 0 14px 32px -20px #03091099;
+}
+
+[data-theme='dark'] .app-shell {
+  background:
+    radial-gradient(ellipse 64% 600px at 96% 10%, #20364e, transparent 90%),
+    radial-gradient(ellipse 50% 540px at 5% 26%, #30293299, transparent 85%), var(--paper);
+}
+
+[data-theme='dark'] .hero h1 span {
+  color: #a7b6c8;
+}
+
+[data-theme='dark'] :is(.format-toggle, .theme-switch, .planner-body) {
+  background: #17222ed9;
+  border-color: var(--soft-line);
+  box-shadow: inset 0 1px 0 #ffffff0d;
+}
+
+[data-theme='dark'] .clock-card.is-day,
+[data-theme='dark'] .hero-clock.hero-day {
+  color: var(--ink);
+  border-color: #645d56;
+  background: linear-gradient(135deg, #49403a, #302e30 65%, #373738);
+  box-shadow: var(--glass-shadow);
+}
+
+[data-theme='dark'] .clock-card.is-day::before {
+  opacity: 0.14;
+}
+
+[data-theme='dark'] .clock-card.base-card {
+  border-color: #8ea99a;
+}
+
+[data-theme='dark'] .hero-day :is(.hero-clock-topline, .hero-date, .hero-time span) {
+  color: #d4c6ba;
+}
+
+[data-theme='dark'] .hero-day .hero-clock-topline strong {
+  color: var(--ink);
+}
+
+[data-theme='dark'] .hero-day .orbit {
+  border-color: #ffffff1a;
+}
+
+[data-theme='dark'] .is-day .period-icon {
+  color: #ffd5a8;
+  border-color: #ffdab63d;
+  background: #f4c99d16;
+  box-shadow: inset 0 1px 0 #ffffff24;
+}
+
+[data-theme='dark'] .base-label {
+  color: #bbd9ca;
+}
+
+[data-theme='dark'] :is(.move-button, .drag-handle, .card-remove) {
+  color: var(--muted);
+}
+
+[data-theme='dark'] :is(.move-button, .drag-handle):hover:not(:disabled),
+[data-theme='dark'] :is(.country-flag, .search-wrap button) {
+  color: var(--ink);
+  background: #ffffff12;
+  box-shadow: inset 0 1px 0 #ffffff20;
+}
+
+[data-theme='dark'] .add-city-card {
+  border-color: var(--line);
+  background: #ffffff05;
+}
+
+[data-theme='dark'] .add-city-card:hover,
+[data-theme='dark'] .city-results > button:hover {
+  background: var(--white);
+}
+
+[data-theme='dark'] .preview-panel {
+  background: linear-gradient(120deg, #222a33, #1b2c36);
+}
+
+[data-theme='dark'] .preview-presets {
+  border-color: var(--soft-line);
+}
+
+[data-theme='dark']
+  :is(
+    .city-picker,
+    .calendar-popover,
+    .date-trigger,
+    .time-entry,
+    .time-wheel-frame,
+    .reset-button,
+    .preview-presets button
+  ) {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+[data-theme='dark'] .calendar-popover {
+  box-shadow: var(--glass-shadow);
+}
+
+[data-theme='dark'] .calendar-heading button:hover,
+[data-theme='dark'] .calendar-grid button:hover:not(:disabled):not(.selected) {
+  background: var(--white);
+}
+
+[data-theme='dark'] :is(.primary-button, .preview-icon, .planner-apply),
+[data-theme='dark'] .calendar-grid button.selected {
+  color: var(--paper);
+  background: #e1eaf1;
+}
+
+[data-theme='dark'] :is(.primary-button, .planner-apply):hover {
+  background: #ffffff;
+}
+
+[data-theme='dark'] .time-wheel-frame::after {
+  background: linear-gradient(
+    to bottom,
+    var(--surface),
+    transparent 37%,
+    transparent 63%,
+    var(--surface)
+  );
+}
+
+[data-theme='dark'] .wheel-selection {
+  background: #334353;
+  box-shadow: inset 0 1px 0 #ffffff20;
+}
+
+[data-theme='dark'] .input-error {
+  color: #ffb59c;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme='dark'] .clock-card.is-day {
+    background: #353235;
+  }
+}
+
+@media (max-width: 360px) {
+  .header-actions {
+    gap: 4px;
+  }
+}

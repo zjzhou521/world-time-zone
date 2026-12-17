@@ -1,6 +1,34 @@
 import moment from 'moment-timezone'
 
 const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
+
+const formatOptions = {
+  parts: {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  },
+  time12: { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' },
+  time24: { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' },
+  shortDate: { weekday: 'short', month: 'short', day: 'numeric' },
+  longDate: { weekday: 'long', month: 'long', day: 'numeric' },
+} satisfies Record<string, Intl.DateTimeFormatOptions>
+
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+function formatterFor(timeZone: string, format: keyof typeof formatOptions) {
+  const key = `${timeZone}/${format}`
+  let formatter = formatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', { timeZone, ...formatOptions[format] })
+    formatters.set(key, formatter)
+  }
+  return formatter
+}
 
 type ZonedParts = {
   year: number
@@ -11,15 +39,7 @@ type ZonedParts = {
 }
 
 function partsInZone(date: Date, timeZone: string): ZonedParts {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date)
+  const parts = formatterFor(timeZone, 'parts').formatToParts(date)
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
   return {
     year: Number(values.year),
@@ -32,27 +52,48 @@ function partsInZone(date: Date, timeZone: string): ZonedParts {
 
 export function localInputValue(date: Date, timeZone: string) {
   const parts = partsInZone(date, timeZone)
-  return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}T${pad(parts.hour)}:${pad(parts.minute)}`
+  const year = String(parts.year).padStart(4, '0')
+  return `${year}-${pad(parts.month)}-${pad(parts.day)}T${pad(parts.hour)}:${pad(parts.minute)}`
 }
 
-export function inputValueToDate(value: string, timeZone: string) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value)
+export function normalizeClockTime(input: string): string | null {
+  const match = /^(\d{1,2}):?(\d{2})\s*(am|pm)?$/i.exec(input.trim())
   if (!match) return null
-  const [, year, month, day, hour, minute] = match.map(Number)
-  const wallTime = Date.UTC(year!, month! - 1, day!, hour!, minute!)
-  let instant = wallTime
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    instant = wallTime - getOffsetMinutes(new Date(instant), timeZone) * MINUTE
+  let hour = Number(match[1])
+  const minute = Number(match[2])
+  const period = match[3]?.toLowerCase()
+  if (minute > 59 || hour > 23) return null
+  if (period) {
+    if (hour < 1 || hour > 12) return null
+    hour = (hour % 12) + (period === 'pm' ? 12 : 0)
   }
-  const localValue = localInputValue(new Date(instant), timeZone)
-  return localValue === value ? new Date(instant) : null
+  return pad(hour) + ':' + pad(minute)
+}
+
+export function inputValueToDate(value: string, timeZone: string, reference?: Date) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null
+  const wallTime = Date.parse(`${value}:00Z`)
+  if (!Number.isFinite(wallTime)) return null
+
+  // A repeated hour has two valid offsets. Try the displayed instant's offset
+  // first, then the offsets on either side of a possible transition.
+  const samples = [wallTime - DAY, wallTime + DAY]
+  if (reference) samples.unshift(reference.getTime())
+  for (const sample of samples) {
+    const offset = getOffsetMinutes(new Date(sample), timeZone)
+    const candidate = new Date(wallTime - offset * MINUTE)
+    if (localInputValue(candidate, timeZone) === value) return candidate
+  }
+  return null
 }
 
 export function getOffsetMinutes(date: Date, timeZone: string) {
   const parts = partsInZone(date, timeZone)
-  const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute)
+  const asUtc = new Date(0)
+  asUtc.setUTCFullYear(parts.year, parts.month - 1, parts.day)
+  asUtc.setUTCHours(parts.hour, parts.minute)
   const instantAtStartOfMinute = Math.floor(date.getTime() / MINUTE) * MINUTE
-  return Math.round((asUtc - instantAtStartOfMinute) / MINUTE)
+  return Math.round((asUtc.getTime() - instantAtStartOfMinute) / MINUTE)
 }
 
 export function formatOffset(minutes: number) {
@@ -73,12 +114,7 @@ export function formatZoneAbbreviation(date: Date, timeZone: string) {
 }
 
 export function formatTime(date: Date, timeZone: string, use24Hour: boolean) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-    hourCycle: use24Hour ? 'h23' : 'h12',
-  }).formatToParts(date)
+  const parts = formatterFor(timeZone, use24Hour ? 'time24' : 'time12').formatToParts(date)
   return {
     time: parts
       .filter((part) => part.type !== 'dayPeriod')
@@ -90,12 +126,7 @@ export function formatTime(date: Date, timeZone: string, use24Hour: boolean) {
 }
 
 export function formatDate(date: Date, timeZone: string, long = false) {
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    weekday: long ? 'long' : 'short',
-    month: long ? 'long' : 'short',
-    day: 'numeric',
-  }).format(date)
+  return formatterFor(timeZone, long ? 'longDate' : 'shortDate').format(date)
 }
 
 export function hourInZone(date: Date, timeZone: string) {

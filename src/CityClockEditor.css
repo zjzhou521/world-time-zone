@@ -1,0 +1,52 @@
+.card-time-row .clock-edit-trigger[aria-expanded='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+.card-time-row .inline-clock-time {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 4.65ch;
+  z-index: 1;
+}
+.inline-clock-time input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+  box-shadow: 0 1px 0 currentColor;
+  outline: none;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.floating-clock-calendar {
+  position: fixed;
+  z-index: 30;
+  width: min(290px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  border-radius: 15px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 34px #15213040;
+}
+.floating-clock-calendar .calendar-popover {
+  position: static;
+  width: 100%;
+}
+.inline-clock-time small,
+.floating-clock-calendar small {
+  display: block;
+  font: 11px/1.3 var(--sans);
+  letter-spacing: normal;
+  white-space: normal;
+  background: var(--surface);
+  color: var(--ink);
+}
+.inline-clock-time small {
+  position: absolute;
+  top: 100%;
+  min-width: 12ch;
+}

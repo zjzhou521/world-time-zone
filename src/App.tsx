@@ -24,9 +24,6 @@ import {
   ArrowDown,
   GripHorizontal,
   CalendarClock,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   Check,
   Clock3,
   Github,
@@ -35,6 +32,7 @@ import {
   LayoutGrid,
   List,
   Moon,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
@@ -52,7 +50,10 @@ import {
   type City,
 } from './cities'
 import { moveCityInOrder, promoteCity, restrictToVerticalAxis } from './order'
-import { TimeWheel } from './TimeWheel'
+import { CityClockEditor } from './CityClockEditor'
+import { DateField } from './DateField'
+import { TimeField } from './TimeField'
+import { ThemeSwitch } from './ThemeSwitch'
 import {
   dayDifference,
   dayPeriod,
@@ -65,6 +66,7 @@ import {
   hourInZone,
   inputValueToDate,
   localInputValue,
+  normalizeClockTime,
 } from './time'
 
 const CITY_STORAGE_KEY = 'worldline-cities'
@@ -150,26 +152,6 @@ function SortableClock({
   )
 }
 
-function dateParts(value: string) {
-  const [year = 0, month = 1, day = 1] = value.split('-').map(Number)
-  return { year, month, day }
-}
-
-function dateValue(year: number, month: number, day: number) {
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-}
-
-function calendarLabel(value: string) {
-  const { year, month, day } = dateParts(value)
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(year, month - 1, day)))
-}
-
 function storedCities() {
   try {
     const stored = JSON.parse(localStorage.getItem(CITY_STORAGE_KEY) ?? 'null') as unknown
@@ -198,7 +180,8 @@ function storedFormat() {
 }
 
 function previewDuration(previewAt: Date, now: Date) {
-  const minutes = Math.max(0, Math.round((previewAt.getTime() - now.getTime()) / 60_000))
+  const delta = previewAt.getTime() - now.getTime()
+  const minutes = Math.round(Math.abs(delta) / 60_000)
   const days = Math.floor(minutes / 1440)
   const hours = Math.floor((minutes % 1440) / 60)
   const remainder = minutes % 60
@@ -207,7 +190,9 @@ function previewDuration(previewAt: Date, now: Date) {
     hours ? `${hours}h` : '',
     !days && remainder ? `${remainder}m` : '',
   ].filter(Boolean)
-  return pieces.length ? `In ${pieces.join(' ')}` : 'Now'
+  if (!pieces.length) return 'Now'
+  const duration = pieces.join(' ')
+  return delta < 0 ? `${duration} ago` : `In ${duration}`
 }
 
 function relativeDayLabel(dayDifferenceFromBase: number) {
@@ -233,6 +218,11 @@ function App() {
   const effectiveClockView = isMobile ? 'list' : clockView
   const [now, setNow] = useState(() => new Date())
   const [previewAt, setPreviewAt] = useState<Date | null>(null)
+  const [editingClock, setEditingClock] = useState<{
+    cityId: string
+    field: 'time' | 'date'
+    anchor: HTMLButtonElement
+  } | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [orderAnnouncement, setOrderAnnouncement] = useState('')
@@ -245,12 +235,7 @@ function App() {
   const [inputError, setInputError] = useState('')
   const [draftDirty, setDraftDirty] = useState(false)
   const [draftDate, setDraftDate] = useState('')
-  const [draftHour, setDraftHour] = useState('')
-  const [draftMinute, setDraftMinute] = useState('')
-  const [calendarOpen, setCalendarOpen] = useState(false)
-  const [calendarMonth, setCalendarMonth] = useState({ year: 0, month: 1 })
-  const calendarRef = useRef<HTMLDivElement>(null)
-  const dateTriggerRef = useRef<HTMLButtonElement>(null)
+  const [draftTime, setDraftTime] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const pickerRef = useRef<HTMLDivElement>(null)
   const clockSectionRef = useRef<HTMLElement>(null)
@@ -315,40 +300,17 @@ function App() {
   useEffect(() => {
     const value = localInputValue(previewAt ?? new Date(), baseCity.timeZone)
     setDraftDate(value.slice(0, 10))
-    setDraftHour(value.slice(11, 13))
-    setDraftMinute(value.slice(14, 16))
+    setDraftTime(value.slice(11, 16))
     setInputError('')
     setDraftDirty(false)
-    setCalendarOpen(false)
   }, [previewAt, baseCity.timeZone])
 
   useEffect(() => {
     if (previewAt || draftDirty) return
     const value = localInputValue(now, baseCity.timeZone)
     setDraftDate(value.slice(0, 10))
-    setDraftHour(value.slice(11, 13))
-    setDraftMinute(value.slice(14, 16))
+    setDraftTime(value.slice(11, 16))
   }, [now, previewAt, draftDirty, baseCity.timeZone])
-
-  useEffect(() => {
-    if (!calendarOpen) return
-    const dismiss = (event: PointerEvent) => {
-      if (calendarRef.current && !calendarRef.current.contains(event.target as Node))
-        setCalendarOpen(false)
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setCalendarOpen(false)
-        dateTriggerRef.current?.focus()
-      }
-    }
-    document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [calendarOpen])
 
   useEffect(() => {
     if (!pickerOpen) return
@@ -377,7 +339,19 @@ function App() {
 
   function removeCity(id: string) {
     if (cityIds.length === 1) return
+    if (editingClock?.cityId === id) setEditingClock(null)
     setCityIds((current) => current.filter((cityId) => cityId !== id))
+  }
+
+  function editClock(cityId: string, field: 'time' | 'date', trigger: HTMLButtonElement) {
+    setEditingClock(
+      editingClock?.cityId === cityId && editingClock.field === field ? null : { cityId, field, anchor: trigger },
+    )
+  }
+
+  function closeClockEditor(restoreFocus = true) {
+    setEditingClock(null)
+    if (restoreFocus) editingClock?.anchor.focus({ preventScroll: true })
   }
 
   function chooseBase(id: string) {
@@ -413,24 +387,28 @@ function App() {
     )
   }
 
+  function previewClockEdit(next: Date) {
+    const current = new Date()
+    const live = Math.floor(next.getTime() / 60_000) === Math.floor(current.getTime() / 60_000)
+    if (live) setNow(current)
+    setPreviewAt(live ? null : next)
+  }
+
   function setPreviewMinutes(minutes: number) {
+    setEditingClock(null)
     setInputError('')
+    if (minutes === 0) setNow(new Date())
     setPreviewAt(minutes === 0 ? null : new Date(Date.now() + minutes * 60_000))
   }
 
   function applyPreview() {
-    if (
-      !draftDate ||
-      !/^\d{1,2}$/.test(draftHour) ||
-      !/^\d{1,2}$/.test(draftMinute) ||
-      Number(draftHour) > 23 ||
-      Number(draftMinute) > 59
-    ) {
-      setInputError('Enter a valid time between 00:00 and 23:59.')
+    const time = normalizeClockTime(draftTime)
+    if (!draftDate || !time) {
+      setInputError('Enter a time such as 09:30 or 1430.')
       return
     }
-    const value = `${draftDate}T${draftHour.padStart(2, '0')}:${draftMinute.padStart(2, '0')}`
-    const next = inputValueToDate(value, baseCity.timeZone)
+    const value = draftDate + 'T' + time
+    const next = inputValueToDate(value, baseCity.timeZone, displayTime)
     if (!next) {
       setInputError('That local time does not exist around a daylight-saving change.')
       return
@@ -440,6 +418,7 @@ function App() {
       return
     }
     setInputError('')
+    setEditingClock(null)
     scrollToClocksOnPreview.current = true
     setPreviewAt(next)
   }
@@ -448,16 +427,6 @@ function App() {
   const baseOffset = getOffsetMinutes(displayTime, baseCity.timeZone)
   const basePeriod = dayPeriod(hourInZone(displayTime, baseCity.timeZone))
   const todayValue = localInputValue(now, baseCity.timeZone).slice(0, 10)
-  const calendarStart = new Date(
-    Date.UTC(calendarMonth.year, calendarMonth.month - 1, 1),
-  ).getUTCDay()
-  const daysInMonth = new Date(Date.UTC(calendarMonth.year, calendarMonth.month, 0)).getUTCDate()
-
-  function shiftMonth(amount: number) {
-    const date = new Date(Date.UTC(calendarMonth.year, calendarMonth.month - 1 + amount, 1))
-    setCalendarMonth({ year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 })
-  }
-
   return (
     <div className="app-shell">
       <header className="site-header">
@@ -485,6 +454,7 @@ function App() {
             <Plus size={17} strokeWidth={2.4} />
             <span>Add a city</span>
           </button>
+          <ThemeSwitch now={now} baseCity={baseCity} />
         </div>
       </header>
 
@@ -493,7 +463,7 @@ function App() {
           <div className="hero-copy">
             <div className="eyebrow">
               <span className="live-dot" />
-              {isPreview ? 'Future preview' : 'Live across the world'}
+              {isPreview ? 'Time preview' : 'Live across the world'}
             </div>
             <h1>
               Time, wherever
@@ -544,7 +514,15 @@ function App() {
         <section ref={clockSectionRef} className="clock-section" aria-labelledby="clock-heading">
           <div className="section-heading">
             <div>
-              <span className="section-kicker">Your lineup</span>
+              <div className="section-kicker clock-status">
+                <span>{isPreview ? 'Time preview' : 'Your lineup'}</span>
+                {isPreview && (
+                  <button type="button" onClick={() => setPreviewMinutes(0)}>
+                    <RotateCcw size={12} aria-hidden="true" />
+                    Back to now
+                  </button>
+                )}
+              </div>
               <h2 id="clock-heading">World clocks</h2>
             </div>
             <div className="clock-controls">
@@ -590,25 +568,6 @@ function App() {
             </div>
           </div>
 
-          {isPreview && (
-            <div className="clock-preview-banner">
-              <span className="clock-preview-icon" aria-hidden="true">
-                <CalendarClock size={20} />
-              </span>
-              <div className="clock-preview-copy" role="status">
-                <strong>Future time preview</strong>
-                <span>
-                  All clocks show {formatDate(previewAt, baseCity.timeZone, true)} at{' '}
-                  {baseFormatted.time} {baseFormatted.period} in {baseCity.name} — not the current time.
-                </span>
-              </div>
-              <button className="clock-preview-reset" type="button" onClick={() => setPreviewAt(null)}>
-                <RotateCcw size={15} />
-                Back to now
-              </button>
-            </div>
-          )}
-
           <p className="sr-only" role="status" aria-live="polite">
             {orderAnnouncement}
           </p>
@@ -630,11 +589,13 @@ function App() {
               <div className={`clock-grid ${effectiveClockView === 'list' ? 'clock-list' : ''}`}>
                 {cities.map((city, index) => {
                   const formatted = formatTime(displayTime, city.timeZone, use24Hour)
+                  const localDateLabel = formatDate(displayTime, city.timeZone)
                   const hour = hourInZone(displayTime, city.timeZone)
                   const period = dayPeriod(hour)
                   const offset = getOffsetMinutes(displayTime, city.timeZone)
                   const zoneAbbreviation = formatZoneAbbreviation(displayTime, city.timeZone)
                   const isBase = city.id === baseCity.id
+                  const isEditing = editingClock?.cityId === city.id
                   const dayDiff = dayDifference(displayTime, city.timeZone, baseCity.timeZone)
 
                   return (
@@ -658,6 +619,85 @@ function App() {
                                   )}
                                 </p>
                               </div>
+                            </div>
+                          </div>
+
+                          <div className="card-time-row">
+                            <button
+                              className="card-time clock-edit-trigger"
+                              type="button"
+                              aria-label={`Edit time in ${city.name}, ${formatted.time} ${formatted.period}`.trim()}
+                              title={`Edit time in ${city.name}`}
+                              aria-expanded={isEditing && editingClock.field === 'time'}
+                              aria-controls={isEditing ? `clock-editor-${city.id}` : undefined}
+                              onClick={(event) => editClock(city.id, 'time', event.currentTarget)}
+                            >
+                              {formatted.time}
+                              {formatted.period && <span>{formatted.period}</span>}
+                            </button>
+                            {isEditing && (
+                              <CityClockEditor
+                                city={city}
+                                instant={displayTime}
+                                key={editingClock.field}
+                                field={editingClock.field}
+                                anchor={editingClock.anchor}
+                                onPreview={previewClockEdit}
+                                onClose={closeClockEditor}
+                              />
+                            )}
+                            <span
+                              className="period-icon"
+                              aria-label={period.label}
+                              title={period.label}
+                            >
+                              {period.isNight ? <Moon size={18} /> : <Sun size={19} />}
+                            </span>
+                          </div>
+                          <button
+                            className="card-date clock-edit-trigger"
+                            type="button"
+                            title={`Edit date in ${city.name}`}
+                            aria-label={`Edit date in ${city.name}, ${localDateLabel}`}
+                            aria-expanded={isEditing && editingClock.field === 'date'}
+                            aria-controls={isEditing ? `clock-editor-${city.id}` : undefined}
+                            onClick={(event) => editClock(city.id, 'date', event.currentTarget)}
+                          >
+                            {localDateLabel}
+                            <Pencil size={11} aria-hidden="true" />
+                          </button>
+
+                          <div className="card-divider" />
+                          <div className="card-bottom">
+                            <div className="card-stats">
+                              <span title={city.timeZone}>{zoneAbbreviation}</span>
+                              {zoneAbbreviation !== formatOffset(offset) && (
+                                <>
+                                  <span className="stat-separator" />
+                                  <span>{formatOffset(offset)}</span>
+                                </>
+                              )}
+                              <span className="stat-separator" />
+                              <span>{relativeDayLabel(dayDiff)}</span>
+                            </div>
+                            {isBase ? (
+                              <span className="base-label">
+                                <Check size={13} />
+                                Base
+                              </span>
+                            ) : (
+                              <button
+                                className="base-button"
+                                type="button"
+                                onClick={() => chooseBase(city.id)}
+                              >
+                                Set base
+                              </button>
+                            )}
+                          </div>
+                          <div className="card-footer">
+                            <div className="difference-label">
+                              {isBase ? period.label : describeDifference(offset - baseOffset)}
                             </div>
                             <div className="card-actions">
                               <button
@@ -691,53 +731,6 @@ function App() {
                                 <Trash2 size={16} />
                               </button>
                             </div>
-                          </div>
-
-                          <div className="card-time-row">
-                            <div className="card-time">
-                              {formatted.time}
-                              <span>{formatted.period}</span>
-                            </div>
-                            <span
-                              className="period-icon"
-                              aria-label={period.label}
-                              title={period.label}
-                            >
-                              {period.isNight ? <Moon size={18} /> : <Sun size={19} />}
-                            </span>
-                          </div>
-                          <p className="card-date">{formatDate(displayTime, city.timeZone)}</p>
-
-                          <div className="card-divider" />
-                          <div className="card-bottom">
-                            <div className="card-stats">
-                              <span title={city.timeZone}>{zoneAbbreviation}</span>
-                              {zoneAbbreviation !== formatOffset(offset) && (
-                                <>
-                                  <span className="stat-separator" />
-                                  <span>{formatOffset(offset)}</span>
-                                </>
-                              )}
-                              <span className="stat-separator" />
-                              <span>{relativeDayLabel(dayDiff)}</span>
-                            </div>
-                            {isBase ? (
-                              <span className="base-label">
-                                <Check size={13} />
-                                Base
-                              </span>
-                            ) : (
-                              <button
-                                className="base-button"
-                                type="button"
-                                onClick={() => chooseBase(city.id)}
-                              >
-                                Set base
-                              </button>
-                            )}
-                          </div>
-                          <div className="difference-label">
-                            {isBase ? period.label : describeDifference(offset - baseOffset)}
                           </div>
                         </>
                       )}
@@ -776,7 +769,7 @@ function App() {
               </div>
             </div>
             {isPreview && (
-              <button className="reset-button" type="button" onClick={() => setPreviewAt(null)}>
+              <button className="reset-button" type="button" onClick={() => setPreviewMinutes(0)}>
                 <RotateCcw size={15} />
                 Back to now
               </button>
@@ -792,166 +785,36 @@ function App() {
                 {isPreview ? previewDuration(previewAt, now) : 'Current time'}
               </span>
             </div>
-            <div className="planner-fields">
-              <div className="planner-field calendar-field" ref={calendarRef}>
-                <label id="date-label">Date</label>
-                <button
-                  className="date-trigger"
-                  ref={dateTriggerRef}
-                  type="button"
-                  aria-labelledby="date-label selected-date"
-                  aria-expanded={calendarOpen}
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    if (!calendarOpen) {
-                      const { year, month } = dateParts(draftDate || todayValue)
-                      setCalendarMonth({ year, month })
-                    }
-                    setCalendarOpen(!calendarOpen)
-                  }}
-                >
-                  <CalendarDays size={17} />
-                  <span id="selected-date">
-                    {draftDate ? calendarLabel(draftDate) : 'Choose a date'}
-                  </span>
-                  <ChevronRight size={15} />
-                </button>
-                {calendarOpen && (
-                  <div className="calendar-popover" role="dialog" aria-label="Choose a date">
-                    <div className="calendar-heading">
-                      <strong>
-                        {new Intl.DateTimeFormat('en-US', {
-                          month: 'long',
-                          year: 'numeric',
-                          timeZone: 'UTC',
-                        }).format(
-                          new Date(Date.UTC(calendarMonth.year, calendarMonth.month - 1, 1)),
-                        )}
-                      </strong>
-                      <div>
-                        <button
-                          type="button"
-                          aria-label="Previous month"
-                          onClick={() => shiftMonth(-1)}
-                        >
-                          <ChevronLeft size={17} />
-                        </button>
-                        <button type="button" aria-label="Next month" onClick={() => shiftMonth(1)}>
-                          <ChevronRight size={17} />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="calendar-grid" aria-label="Calendar days">
-                      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => (
-                        <span className="calendar-weekday" key={index}>
-                          {day}
-                        </span>
-                      ))}
-                      {Array.from({ length: calendarStart }, (_, index) => (
-                        <span key={`empty-${index}`} />
-                      ))}
-                      {Array.from({ length: daysInMonth }, (_, index) => {
-                        const day = index + 1
-                        const value = dateValue(calendarMonth.year, calendarMonth.month, day)
-                        return (
-                          <button
-                            type="button"
-                            key={value}
-                            disabled={value < todayValue}
-                            className={`${value === draftDate ? 'selected' : ''} ${value === todayValue ? 'today' : ''}`}
-                            aria-label={calendarLabel(value)}
-                            aria-pressed={value === draftDate}
-                            onClick={() => {
-                              setDraftDate(value)
-                              setDraftDirty(true)
-                              setCalendarOpen(false)
-                              dateTriggerRef.current?.focus()
-                              setInputError('')
-                            }}
-                          >
-                            {day}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="planner-field time-field">
-                <label htmlFor="preview-hour">
-                  Time <span>24-hour</span>
-                </label>
-                <div className="time-entry">
-                  <input
-                    id="preview-hour"
-                    inputMode="numeric"
-                    type="text"
-                    maxLength={2}
-                    placeholder="HH"
-                    value={draftHour}
-                    aria-label="Hour, 00 to 23"
-                    aria-describedby={inputError ? 'preview-error' : undefined}
-                    onChange={(event) => {
-                      setDraftHour(event.target.value.replace(/\D/g, ''))
-                      setDraftDirty(true)
-                    }}
-                  />
-                  <span>:</span>
-                  <input
-                    inputMode="numeric"
-                    type="text"
-                    maxLength={2}
-                    placeholder="MM"
-                    value={draftMinute}
-                    aria-label="Minute, 00 to 59"
-                    aria-describedby={inputError ? 'preview-error' : undefined}
-                    onChange={(event) => {
-                      setDraftMinute(event.target.value.replace(/\D/g, ''))
-                      setDraftDirty(true)
-                    }}
-                  />
-                </div>
-                <div className="mobile-time-picker">
-                  <div className="mobile-time-heading">
-                    Time <span>24-hour</span>
-                  </div>
-                  <div className="wheel-caption">
-                    <span>Hour</span>
-                    <span>Minute</span>
-                  </div>
-                  <div className="time-wheel-frame">
-                    <div className="wheel-selection" aria-hidden="true" />
-                    <TimeWheel
-                      label="Hour"
-                      value={Math.min(23, Number(draftHour) || 0)}
-                      count={24}
-                      onInteraction={() => setDraftDirty(true)}
-                      onChange={(value) => {
-                        setDraftDirty(true)
-                        setDraftHour(String(value).padStart(2, '0'))
-                      }}
-                    />
-                    <span className="wheel-colon" aria-hidden="true">
-                      :
-                    </span>
-                    <TimeWheel
-                      label="Minute"
-                      value={Math.min(59, Number(draftMinute) || 0)}
-                      count={60}
-                      onInteraction={() => setDraftDirty(true)}
-                      onChange={(value) => {
-                        setDraftDirty(true)
-                        setDraftMinute(String(value).padStart(2, '0'))
-                      }}
-                    />
-                  </div>
-                  <p className="wheel-hint">Scroll to set the time</p>
-                </div>
-              </div>
-              <button className="planner-apply" type="button" onClick={applyPreview}>
+            <form className="planner-fields" onSubmit={(event) => {
+              event.preventDefault()
+              applyPreview()
+            }}>
+              <DateField
+                key={baseCity.id}
+                value={draftDate}
+                today={todayValue}
+                min={todayValue}
+                onChange={(date) => {
+                  setDraftDate(date)
+                  setDraftDirty(true)
+                  setInputError('')
+                }}
+              />
+              <TimeField
+                value={draftTime}
+                isMobile={isMobile}
+                errorId={inputError ? 'preview-error' : undefined}
+                onInteraction={() => setDraftDirty(true)}
+                onChange={(time) => {
+                  setDraftTime(time)
+                  setDraftDirty(true)
+                  setInputError('')
+                }}
+              />
+              <button className="planner-apply" type="submit">
                 Show times <ArrowRight size={16} />
               </button>
-            </div>
+            </form>
             {inputError && (
               <p id="preview-error" className="input-error" role="alert">
                 {inputError}
@@ -974,6 +837,17 @@ function App() {
           </div>
         </section>
       </main>
+
+      {isPreview && (
+        <div className="preview-tip">
+          <CalendarClock size={20} aria-hidden="true" />
+          <div role="status">
+            <strong>Time preview</strong>
+            <span>All clocks are paused at your selected time.</span>
+          </div>
+          <button type="button" onClick={() => setPreviewMinutes(0)}>Back to now</button>
+        </div>
+      )}
 
       <footer className="site-footer">
         <div className="footer-brand">
